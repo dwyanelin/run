@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="run_brand_title">PureRun</string>
+    <string name="run_nav_history">歷史紀錄</string>
+    <string name="run_nav_settings">設定</string>
+    <string name="run_gps_ready">GPS 已就緒</string>
+    <string name="run_gps_searching">GPS 搜尋中</string>
+    <string name="run_gps_permission_needed">需定位權限</string>
+    <string name="run_recenter">置中</string>
+    <string name="run_cta_start">開始跑步</string>
+    <string name="run_ready_subtitle">零登入 · 本地優先 · 自動分離跑步與走路配速</string>
+    <string name="run_permission_rationale_title">需要精確定位權限才能記錄跑步路線</string>
+    <string name="run_permission_rationale_body">PureRun 僅在運動進行中於本機記錄 GPS 軌跡，絕不上傳任何雲端伺服器。</string>
+    <string name="run_permission_retry">授予權限</string>
+    <string name="run_permission_open_settings">前往設定</string>
+    <string name="run_mode_running">跑步中 #%1$d</string>
+    <string name="run_mode_walking">走路中 #%1$d</string>
+    <string name="run_segment_label_running">跑步 #%1$d</string>
+    <string name="run_segment_label_walking">走路 #%1$d</string>
+    <string name="run_primary_pace_caption_running">當前跑步分段平均配速</string>
+    <string name="run_primary_pace_caption_walking">走路中 · 跑步配速已凍結不混算</string>
+    <string name="run_unit_per_km">/km</string>
+    <string name="run_metric_instant_pace">10秒即時配速</string>
+    <string name="run_metric_total_distance">總距離 (km)</string>
+    <string name="run_metric_total_time">總時間</string>
+    <string name="run_segments_sheet_toggle">分段紀錄 (%1$d)</string>
+    <string name="run_cta_long_press_stop">長按結束</string>
+    <string name="run_stop_hold_hint">請持續長按 1.2 秒以結束本次跑步</string>
+</resources>

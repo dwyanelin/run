@@ -6,7 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.dwyanelin.run.core.designsystem.theme.PureRunTheme
-import com.dwyanelin.run.feature.run.RunRoute
+import com.dwyanelin.run.navigation.PureRunNavHost
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -19,7 +19,7 @@ public class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             PureRunTheme {
-                RunRoute()
+                PureRunNavHost()
             }
         }
     }

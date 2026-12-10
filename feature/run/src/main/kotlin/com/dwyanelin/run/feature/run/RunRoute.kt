@@ -1,26 +1,187 @@
 package com.dwyanelin.run.feature.run
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-public fun RunRoute(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+public fun RunRoute(
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onNavigateToSummary: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: RunViewModel = hiltViewModel()
+) {
+    val context = LocalContext.current
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var pendingStartAfterGrant by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        viewModel.onIntent(
+            RunUiIntent.OnPermissionRequestResult(
+                locationGranted = locationGranted,
+                startAfterGrant = pendingStartAfterGrant
+            )
+        )
+        pendingStartAfterGrant = false
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.onIntent(RunUiIntent.OnPermissionsEvaluated(hasLocationPermission(context)))
+    }
+
+    LaunchedEffect(state.completedSessionIdToNavigate) {
+        val sessionId = state.completedSessionIdToNavigate
+        if (sessionId != null) {
+            viewModel.onIntent(RunUiIntent.OnSummaryNavigationConsumed)
+            onNavigateToSummary(sessionId)
+        }
+    }
+
+    val requestPermissionsForStart = {
+        val grantedNow = hasLocationPermission(context)
+        if (grantedNow) {
+            viewModel.onIntent(RunUiIntent.OnStartRunClicked(locationGranted = true))
+        } else {
+            pendingStartAfterGrant = true
+            permissionLauncher.launch(requiredRuntimePermissions())
+        }
+    }
+
+    RunDashboardScreen(
+        state = state,
+        hasLocationPermission = hasLocationPermission(context),
+        onStartClicked = requestPermissionsForStart,
+        onRetryPermissionClicked = requestPermissionsForStart,
+        onOpenSystemSettingsClicked = { openAppSystemSettings(context) },
+        onNavigateToHistory = onNavigateToHistory,
+        onNavigateToSettings = onNavigateToSettings,
+        onToggleSegmentSheet = { viewModel.onIntent(RunUiIntent.OnToggleSegmentSheet) },
+        onMapPannedByGesture = { viewModel.onIntent(RunUiIntent.OnMapPannedByGesture) },
+        onRecenterClicked = { viewModel.onIntent(RunUiIntent.OnRecenterMapClicked) },
+        onLongPressStopConfirmed = { viewModel.onIntent(RunUiIntent.OnLongPressStopConfirmed) },
+        modifier = modifier
+    )
+}
+
+@Composable
+public fun RunDashboardScreen(
+    state: RunUiState,
+    hasLocationPermission: Boolean,
+    onStartClicked: () -> Unit,
+    onRetryPermissionClicked: () -> Unit,
+    onOpenSystemSettingsClicked: () -> Unit,
+    onNavigateToHistory: () -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onToggleSegmentSheet: () -> Unit,
+    onMapPannedByGesture: () -> Unit,
+    onRecenterClicked: () -> Unit,
+    onLongPressStopConfirmed: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = "PureRun",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            RunMapSection(
+                currentLocation = state.currentLocation,
+                polylines = state.polylines,
+                isWorkoutActive = state.isWorkoutActive,
+                isAutoFollowingUser = state.isAutoFollowingUser,
+                hasLocationPermission = hasLocationPermission,
+                onMapPannedByGesture = onMapPannedByGesture,
+                onRecenterClicked = onRecenterClicked
+            )
+
+            RunTopOverlayBar(
+                gpsReadiness = state.gpsReadiness,
+                isWorkoutActive = state.isWorkoutActive,
+                onNavigateToHistory = onNavigateToHistory,
+                onNavigateToSettings = onNavigateToSettings,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        }
+
+        if (state.isWorkoutActive) {
+            ActiveWorkoutBottomPanel(
+                state = state,
+                onToggleSegmentSheet = onToggleSegmentSheet,
+                onLongPressStopConfirmed = onLongPressStopConfirmed
+            )
+        } else {
+            ReadyToRunBottomPanel(
+                showPermissionRationale = state.showPermissionRationale,
+                onStartClicked = onStartClicked,
+                onRetryPermissionClicked = onRetryPermissionClicked,
+                onOpenSystemSettingsClicked = onOpenSystemSettingsClicked
             )
         }
     }
+}
+
+private fun hasLocationPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(
+    context,
+    Manifest.permission.ACCESS_FINE_LOCATION
+) == PackageManager.PERMISSION_GRANTED ||
+    ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACCESS_COARSE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+
+private fun requiredRuntimePermissions(): Array<String> =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.POST_NOTIFICATIONS
+        )
+    } else {
+        arrayOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+    }
+
+private fun openAppSystemSettings(context: Context) {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null)
+    ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
 }
