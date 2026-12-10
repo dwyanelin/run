@@ -35,21 +35,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare optional signing keystore for Release verification
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
-          umask 077
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/purerun-release.jks"
-          echo "PURERUN_KEYSTORE_PATH=$RUNNER_TEMP/purerun-release.jks" >> "$GITHUB_ENV"
+          if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ]; then
+            umask 077
+            printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/purerun-release.jks"
+            echo "PURERUN_KEYSTORE_PATH=$RUNNER_TEMP/purerun-release.jks" >> "$GITHUB_ENV"
+          fi
 
       - name: Compile (-Werror), Static Analysis, 100% Domain Coverage, Unit Tests & Release Build
         env:
-          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY != '' && secrets.MAPS_API_KEY || 'CI_PLACEHOLDER_MAPS_KEY' }}
+          RAW_MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
           PURERUN_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           PURERUN_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           PURERUN_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
+          export MAPS_API_KEY="${RAW_MAPS_API_KEY:-CI_PLACEHOLDER_MAPS_KEY}"
           ./gradlew --stacktrace \
             ktlintCheck \
             detekt \
