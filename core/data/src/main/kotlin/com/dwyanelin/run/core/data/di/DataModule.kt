@@ -14,7 +14,13 @@ import com.dwyanelin.run.core.data.location.ForegroundServiceBridge
 import com.dwyanelin.run.core.data.location.FusedLocationStream
 import com.dwyanelin.run.core.data.location.RunSessionCoordinator
 import com.dwyanelin.run.core.data.preferences.DataStoreDetectionConfigRepository
+import com.dwyanelin.run.core.data.updater.AndroidFileProviderUriProvider
+import com.dwyanelin.run.core.data.updater.GitHubAppUpdateRepository
+import com.dwyanelin.run.core.data.updater.HttpsUrlConnectionClient
+import com.dwyanelin.run.core.data.updater.UpdateHttpClient
+import com.dwyanelin.run.core.data.updater.UpdateUriProvider
 import com.dwyanelin.run.core.domain.port.ActiveRunController
+import com.dwyanelin.run.core.domain.port.AppUpdateRepository
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.LocationStream
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
@@ -26,7 +32,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+public annotation class UpdatesCacheDir
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -54,12 +66,29 @@ public abstract class DataBindsModule {
     @Binds
     @Singleton
     public abstract fun bindActiveRunController(impl: RunSessionCoordinator): ActiveRunController
+
+    @Binds
+    @Singleton
+    public abstract fun bindUpdateHttpClient(impl: HttpsUrlConnectionClient): UpdateHttpClient
+
+    @Binds
+    @Singleton
+    public abstract fun bindUpdateUriProvider(
+        impl: AndroidFileProviderUriProvider
+    ): UpdateUriProvider
+
+    @Binds
+    @Singleton
+    public abstract fun bindAppUpdateRepository(
+        impl: GitHubAppUpdateRepository
+    ): AppUpdateRepository
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 public object DataProvidesModule {
     private const val PREFERENCES_NAME: String = "purerun_detection_settings"
+    private const val UPDATES_SUBDIR: String = "updates"
 
     @Provides
     @Singleton
@@ -86,4 +115,10 @@ public object DataProvidesModule {
     public fun provideFusedLocationClient(
         @ApplicationContext context: Context
     ): FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context)
+
+    @Provides
+    @Singleton
+    @UpdatesCacheDir
+    public fun provideUpdatesCacheDir(@ApplicationContext context: Context): File =
+        File(context.cacheDir, UPDATES_SUBDIR)
 }
