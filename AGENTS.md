@@ -1,0 +1,95 @@
+# AGENTS.md — Engineering Guidelines & SOP
+
+This file is the authoritative engineering rulebook for this repository. Every contributor and AI agent MUST follow these rules without exception.
+
+## 1. Project Context & Language Policy
+- **Product**: Personal Android running app — zero login, zero ads, 100% local-first, dark-mode-first, Google-grade UI/UX.
+- **Documentation**:
+  - Always read `docs/v1-spec.md` before designing or implementing any v1 feature; it is the single source of truth for behavior, domain rules, and acceptance criteria.
+  - See `ROADMAP.md` for multi-version scope and future milestones.
+- **Language**:
+  - Communicate with the user in **Traditional Chinese (繁體中文)**.
+  - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and technical docs in **English** (except user-facing Traditional Chinese UI strings in `strings.xml` and product docs where specified).
+
+## 2. Tech Stack (Fixed for v1)
+- **Platform**: Native Android (Kotlin, single-platform).
+- **UI**: Jetpack Compose + Material 3 (Dark Theme only), Maps Compose (Google Maps SDK for Android).
+- **Async & DI**: Kotlin Coroutines + `StateFlow`, Hilt.
+- **Persistence**: Room (SQLite) for workouts/segments/trackpoints; Preferences DataStore for detection settings.
+- **Location**: `FusedLocationProviderClient` inside a `location`-type Android Foreground Service.
+- **Quality Tooling**: Gradle Kotlin DSL, Kover (coverage), ktlint (Google Android Kotlin Style), Detekt, Android Lint, JUnit 5.
+
+## 3. Architecture: DDD + Clean Architecture (Hexagonal)
+Control and business rules MUST live strictly inside the pure Domain Core. Dependencies point **strictly inward**.
+
+```text
+:app                  -> Entry point, Navigation, DI assembly
+:feature:run          -> Active run screen + UDF ViewModel
+:feature:history      -> History list & summary detail + UDF ViewModel
+:feature:settings     -> Minimal detection threshold settings + UDF ViewModel
+:core:designsystem    -> Material 3 Dark theme tokens, typography, shared UI components
+:core:data            -> Adapters (Room, Foreground Location Service, DataStore, GitHub Updater)
+:core:domain          -> Pure Kotlin JVM module (ZERO Android/framework dependencies)
+```
+
+### Hard Architectural Rules
+1. **Pure `:core:domain`**:
+   - MUST be a pure Kotlin JVM Gradle module (`kotlin("jvm")`).
+   - **FORBIDDEN** imports in `:core:domain`: `android.*`, `androidx.*`, Room, Play Services, Compose, Hilt, Retrofit/OkHttp.
+   - Houses Entities, Value Objects (`Pace`, `Distance`, `Speed`, `Segment`, `WorkoutSession`, `DetectionConfig`), Domain Services (`ActivityStateMachine`, `PaceCalculator`, `GpsFilter`), and Ports (repository, location stream, clock, updater interfaces).
+   - Enable `explicitApi()` in `:core:domain` to keep public contracts intentional.
+2. **Determinism**:
+   - NEVER call `System.currentTimeMillis()`, `System.nanoTime()`, or `Instant.now()` directly inside domain logic. Always inject a `Clock` port so all time-dependent logic is 100% deterministic in tests.
+3. **Unidirectional Data Flow (UDF)**:
+   - Every ViewModel exposes a single immutable `StateFlow<UiState>` and receives explicit user intents/events.
+   - Business rules (pace math, Run/Walk state transitions, GPS filtering) MUST NOT live in ViewModels, Composables, Services, or Room DAOs.
+4. **Module Isolation**:
+   - `:feature:*` modules depend on `:core:domain` and `:core:designsystem` ONLY — never on concrete classes in `:core:data`.
+
+## 4. UI/UX Standards (Google-Tier Material 3)
+- **Dark Mode First**: OLED-friendly dark surface hierarchy (`#0E1116` / Material 3 dark tonal surfaces) with high outdoor contrast (WCAG AA+ for primary metrics).
+- **Tabular Numerals**: All live changing numeric metrics (pace, distance, timer) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
+- **Zero Friction**: App opens directly to the ready-to-run state. Never add login gates, onboarding wizards, permission nag walls before needed, or ads.
+- **Mistake Prevention**: Ending an active run requires a **long-press** gesture with visual progress feedback; deleting a workout requires explicit confirmation.
+
+## 5. Quality Gates & Engineering SOP (Non-Negotiable)
+
+### Static Analysis & Type Safety
+- Kotlin compiler **`allWarningsAsErrors = true`** (`-Werror`) across all modules.
+- **ktlint** enforcing the official Android Kotlin Style Guide.
+- **Detekt** with strict ruleset; zero unresolved findings.
+- **Android Lint** with `warningsAsErrors = true` on PR CI.
+- Do NOT add `@Suppress` or rule exclusions without an inline comment explaining why it is unavoidable.
+
+### Testing & Coverage Policy
+- **`:core:domain`**: **100% line AND branch coverage** strictly enforced by Kover.
+  - Write behavior-driven tests covering edge cases (GPS accuracy spikes, hysteresis boundary oscillation, retroactive split boundary math, zero-distance pace, process recovery).
+  - Do NOT game coverage with meaningless assertions or Kover exclusion hacks.
+- **`:core:data` & `:feature:*`**: Behavior-focused unit tests (ViewModels, Room DAOs, mappers, SHA-256 updater verifier) and Compose UI tests for critical user flows (target >= 80% meaningful coverage).
+- **TDD Preference**: Implement `:core:domain` models, services, and 100% covered tests *before* wiring Android adapters or Compose UI.
+
+### Git Workflow, Hooks & CI/CD
+- **Trunk-Based Development**: `main` is always releasable and protected by GitHub Branch Protection.
+- **Branches & Commits**: Short-lived branches (`feat/...`, `fix/...`, `chore/...`), small reviewable PRs, **Conventional Commits** (`feat(domain): ...`, `fix(run): ...`, `test(domain): ...`).
+- **Local Pre-Commit Hook** (versioned in `.githooks/pre-commit`, fast ~3–8s):
+  1. `:core:domain` compilation (`-Werror`)
+  2. `ktlintCheck` + `detekt`
+  3. `:core:domain` unit tests + Kover **100% line & branch coverage** check
+  - Bypassing hooks (`git commit --no-verify`) is **FORBIDDEN**.
+- **PR CI Gate** (GitHub Actions — mandatory before merge):
+  1. Full multi-module compile (`-Werror`)
+  2. `ktlintCheck`, `detekt`, Android `lint`
+  3. `:core:domain` 100% line & branch coverage gate + all module tests
+  4. Release build verification
+- **CD on Merge to `main`**:
+  - Builds signed Release APK, generates SHA-256 `checksums.txt`, and publishes a GitHub Release automatically.
+
+## 6. Security & Privacy Hard Rules (Public Repository)
+- This repository is **PUBLIC**. **NEVER** commit:
+  - Google Maps API Keys
+  - Android Release Keystores (`.jks`, `.keystore`) or signing passwords
+  - Personal tokens, credentials, or personal GPS logs
+- Store secrets strictly in gitignored `local.properties` (local) and GitHub Actions Secrets (CI).
+- Restrict the Google Maps API Key by Android package name and signing certificate SHA-1.
+- The in-app updater MUST verify the downloaded APK's **SHA-256 checksum** against `checksums.txt` before invoking Android's system package installer.
+- Zero third-party analytics, crash-reporting SDKs, or cloud telemetry.
