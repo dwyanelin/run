@@ -1,0 +1,25 @@
+# Android & Gradle
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local configuration & secrets (NEVER COMMIT)
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.env
+*secrets*
+checksums.txt
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
