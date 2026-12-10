@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_workout_name">跑步即時追蹤</string>
+    <string name="notification_channel_workout_desc">鎖屏與背景持續記錄 GPS 路線與純跑步配速</string>
+    <string name="notification_workout_starting">PureRun 定位追蹤中</string>
+    <string name="notification_title_running">跑步中 #%1$d · %2$s</string>
+    <string name="notification_title_walking">走路中 #%1$d · 跑步配速已凍結 (%2$s)</string>
+    <string name="notification_content_metrics">總距離 %1$s km · 總時間 %2$s</string>
+</resources>
