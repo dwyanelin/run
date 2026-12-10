@@ -1,0 +1,172 @@
+package com.dwyanelin.run.feature.history
+
+import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
+import com.dwyanelin.run.core.domain.model.Distance
+import com.dwyanelin.run.core.domain.model.GeoPoint
+import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.WorkoutSegment
+import com.dwyanelin.run.core.domain.model.WorkoutSession
+import com.dwyanelin.run.core.domain.port.WorkoutRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryAndSummaryViewModelTest {
+    private val testDispatcher = StandardTestDispatcher()
+
+    private class FakeWorkoutRepository(initialSessions: List<WorkoutSession>) : WorkoutRepository {
+        val state = MutableStateFlow(initialSessions.associateBy { it.id })
+
+        override fun observeCompletedSessions(): Flow<List<WorkoutSession>> = state.map { map ->
+            map.values
+                .filter { !it.isActive }
+                .sortedByDescending { it.startTimeMillis }
+        }
+
+        override fun observeActiveSession(): Flow<WorkoutSession?> =
+            state.map { map -> map.values.firstOrNull { it.isActive } }
+
+        override suspend fun getActiveSession(): WorkoutSession? =
+            state.value.values.firstOrNull { it.isActive }
+
+        override suspend fun getSessionById(sessionId: String): WorkoutSession? =
+            state.value[sessionId]
+
+        override suspend fun upsertSession(session: WorkoutSession) {
+            state.value = state.value + (session.id to session)
+        }
+
+        override suspend fun deleteSession(sessionId: String) {
+            state.value = state.value - sessionId
+        }
+    }
+
+    private fun sampleSession(): WorkoutSession {
+        val p0 = GeoPoint(25.0330, 121.5654, 4f, 2.5f, 1_700_000_000_000L)
+        val p1 = GeoPoint(25.0420, 121.5654, 4f, 2.5f, 1_700_000_390_000L)
+        val p2 = GeoPoint(25.0465, 121.5654, 4f, 1.5f, 1_700_000_690_000L)
+        val runSeg = WorkoutSegment(
+            id = "run-1",
+            orderIndex = 0,
+            type = SegmentType.RUNNING,
+            sequenceNumberForType = 1,
+            startTimeMillis = 1_700_000_000_000L,
+            endTimeMillis = 1_700_000_390_000L,
+            points = listOf(p0, p1),
+            distance = Distance.ofKilometers(1.0)
+        )
+        val walkSeg = WorkoutSegment(
+            id = "walk-1",
+            orderIndex = 1,
+            type = SegmentType.WALKING,
+            sequenceNumberForType = 1,
+            startTimeMillis = 1_700_000_390_000L,
+            endTimeMillis = 1_700_000_690_000L,
+            points = listOf(p1, p2),
+            distance = Distance.ofKilometers(0.5)
+        )
+        return WorkoutSession(
+            id = "session-1",
+            startTimeMillis = 1_700_000_000_000L,
+            endTimeMillis = 1_700_000_690_000L,
+            segments = listOf(runSeg, walkSeg)
+        )
+    }
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `history viewmodel lists workouts and deletes only after explicit confirmation`() =
+        runTest {
+            val repo = FakeWorkoutRepository(listOf(sampleSession()))
+            val viewModel = HistoryViewModel(repo)
+
+            viewModel.uiState.test {
+                awaitItem() // initial loading
+                runCurrent()
+                val loaded = awaitItem()
+                assertFalse(loaded.isLoading)
+                assertEquals(1, loaded.items.size)
+                assertEquals("1.50 km", loaded.items[0].totalDistanceText)
+                assertEquals("11:30", loaded.items[0].totalDurationText)
+                assertEquals("6'30\"/km", loaded.items[0].runningAveragePaceText)
+
+                viewModel.onRequestDelete("session-1")
+                runCurrent()
+                assertEquals("session-1", awaitItem().pendingDeleteSessionId)
+
+                viewModel.onDismissDeleteDialog()
+                runCurrent()
+                assertNull(awaitItem().pendingDeleteSessionId)
+                assertEquals(1, repo.state.value.size)
+
+                viewModel.onRequestDelete("session-1")
+                runCurrent()
+                awaitItem()
+                viewModel.onConfirmDelete()
+                runCurrent()
+                val afterDelete = expectMostRecentItem()
+                assertTrue(afterDelete.items.isEmpty())
+                assertNull(afterDelete.pendingDeleteSessionId)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `summary viewmodel computes running-only average pace walking time polylines and delete`() =
+        runTest {
+            val repo = FakeWorkoutRepository(listOf(sampleSession()))
+            val handle = SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "session-1"))
+            val viewModel = SummaryViewModel(handle, repo)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.isLoading)
+            assertFalse(state.notFound)
+            assertEquals("1.50 km", state.totalDistanceText)
+            assertEquals("11:30", state.totalDurationText)
+            assertEquals("1.00 km", state.totalRunningDistanceText)
+            assertEquals("6'30\"/km", state.overallRunningPaceText)
+            assertEquals("05:00", state.totalWalkingTimeText)
+            assertEquals(2, state.polylines.size)
+            assertEquals(2, state.segments.size)
+
+            viewModel.onRequestDelete()
+            assertTrue(viewModel.uiState.value.showDeleteConfirmation)
+            viewModel.onConfirmDelete()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.isDeleted)
+            assertNull(repo.getSessionById("session-1"))
+
+            val missingVm = SummaryViewModel(
+                SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "unknown")),
+                repo
+            )
+            runCurrent()
+            assertTrue(missingVm.uiState.value.notFound)
+        }
+}
