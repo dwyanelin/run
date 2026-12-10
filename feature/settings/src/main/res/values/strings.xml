@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">設定</string>
+    <string name="settings_back">返回</string>
+    <string name="settings_section_detection">跑步 / 走路自動偵測門檻</string>
+    <string name="settings_detection_hint">雙門檻遲滯間距固定至少 0.5 km/h，避免配速在邊界反覆切換；變更將於下次跑步立即生效。</string>
+    <string name="settings_run_to_walk_label">跑 → 走速度門檻</string>
+    <string name="settings_walk_to_run_label">走 → 跑速度門檻</string>
+    <string name="settings_threshold_speed_pace">%1$.1f km/h · 約 %2$s</string>
+    <string name="settings_debounce_label">防抖確認秒數</string>
+    <string name="settings_debounce_value">%1$d 秒</string>
+    <string name="settings_debounce_hint">速度連續越過門檻達設定秒數後才確認切段，並回溯切在開始變速的時間點。</string>
+    <string name="settings_reset_default">恢復預設值</string>
+    <string name="settings_section_about">應用程式與更新</string>
+    <string name="settings_version_label">目前版本</string>
+    <string name="settings_check_update">檢查更新</string>
+    <string name="settings_update_status_idle">從公開 GitHub Releases 檢查簽章版本</string>
+</resources>

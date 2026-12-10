@@ -1,0 +1,122 @@
+package com.dwyanelin.run.feature.history
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dwyanelin.run.core.domain.model.DurationFormatter
+import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.WorkoutSession
+import com.dwyanelin.run.core.domain.port.WorkoutRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+@HiltViewModel
+public class SummaryViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val workoutRepository: WorkoutRepository
+) : ViewModel() {
+    private val sessionId: String = savedStateHandle[ARG_SESSION_ID] ?: ""
+
+    private val mutableUiState = MutableStateFlow(SummaryUiState(isLoading = true))
+    public val uiState: StateFlow<SummaryUiState> = mutableUiState.asStateFlow()
+
+    init {
+        loadSession()
+    }
+
+    public fun onRequestDelete() {
+        mutableUiState.update { it.copy(showDeleteConfirmation = true) }
+    }
+
+    public fun onDismissDeleteDialog() {
+        mutableUiState.update { it.copy(showDeleteConfirmation = false) }
+    }
+
+    public fun onConfirmDelete() {
+        if (sessionId.isBlank()) {
+            return
+        }
+        viewModelScope.launch {
+            workoutRepository.deleteSession(sessionId)
+            mutableUiState.update {
+                it.copy(
+                    showDeleteConfirmation = false,
+                    isDeleted = true
+                )
+            }
+        }
+    }
+
+    private fun loadSession() {
+        if (sessionId.isBlank()) {
+            mutableUiState.value = SummaryUiState(isLoading = false, notFound = true)
+            return
+        }
+        viewModelScope.launch {
+            val loaded = workoutRepository.getSessionById(sessionId)
+            if (loaded == null) {
+                mutableUiState.value = SummaryUiState(isLoading = false, notFound = true)
+            } else {
+                mutableUiState.value = mapSessionToSummary(loaded)
+            }
+        }
+    }
+
+    private fun mapSessionToSummary(session: WorkoutSession): SummaryUiState {
+        val referenceEnd = session.endTimeMillis ?: session.startTimeMillis
+        val polylines = session.segments
+            .filter { it.points.size >= 2 }
+            .map { seg ->
+                SummaryPolylineUiModel(
+                    id = seg.id,
+                    type = seg.type,
+                    coordinates = seg.points.map { pt ->
+                        SummaryCoordinate(pt.latitude, pt.longitude)
+                    }
+                )
+            }
+        val allPoints = session.segments.flatMap { seg ->
+            seg.points.map { pt -> SummaryCoordinate(pt.latitude, pt.longitude) }
+        }
+        val segmentRows = session.segments.map { seg ->
+            SummarySegmentUiModel(
+                id = seg.id,
+                type = seg.type,
+                sequenceNumber = seg.sequenceNumberForType,
+                paceText = seg.averagePace(referenceEnd)?.formatWithUnit()
+                    ?: Pace.PLACEHOLDER_WITH_UNIT,
+                distanceText = "${seg.distance.formatKilometers()} km",
+                durationText = DurationFormatter.formatElapsed(seg.durationMillis(referenceEnd))
+            )
+        }
+        return SummaryUiState(
+            isLoading = false,
+            notFound = false,
+            sessionId = session.id,
+            dateTimeText = HistoryViewModel.formatSessionDateTime(session.startTimeMillis),
+            totalDistanceText = "${session.totalDistance.formatKilometers()} km",
+            totalDurationText = DurationFormatter.formatElapsed(
+                session.totalDurationMillis(referenceEnd)
+            ),
+            totalRunningDistanceText = "${session.totalRunningDistance.formatKilometers()} km",
+            overallRunningPaceText = session.overallRunningAveragePace(referenceEnd)
+                ?.formatWithUnit()
+                ?: Pace.PLACEHOLDER_WITH_UNIT,
+            totalWalkingTimeText = DurationFormatter.formatElapsed(
+                session.totalWalkingDurationMillis(referenceEnd)
+            ),
+            polylines = polylines,
+            allPoints = allPoints,
+            segments = segmentRows
+        )
+    }
+
+    public companion object {
+        public const val ARG_SESSION_ID: String = "sessionId"
+    }
+}
