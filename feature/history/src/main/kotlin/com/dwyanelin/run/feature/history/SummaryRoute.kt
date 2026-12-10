@@ -1,0 +1,407 @@
+package com.dwyanelin.run.feature.history
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dwyanelin.run.core.designsystem.component.SegmentBreakdownRow
+import com.dwyanelin.run.core.designsystem.component.SegmentRowUiModel
+import com.dwyanelin.run.core.designsystem.theme.DarkMapStyle
+import com.dwyanelin.run.core.designsystem.theme.PureRunBackground
+import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
+import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
+import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
+import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
+import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.domain.model.SegmentType
+import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.JointType
+import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
+import com.google.android.gms.maps.model.MapStyleOptions
+import com.google.android.gms.maps.model.RoundCap
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Polyline
+import com.google.maps.android.compose.rememberCameraPositionState
+
+private val DefaultSummaryLatLng = LatLng(25.0330, 121.5654)
+private const val SINGLE_POINT_ZOOM = 16.5f
+private const val ROUTE_BOUNDS_PADDING_PX = 96
+private const val SUMMARY_POLYLINE_WIDTH_PX = 14f
+
+@Composable
+public fun SummaryRoute(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SummaryViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(state.isDeleted) {
+        if (state.isDeleted) {
+            onBack()
+        }
+    }
+
+    SummaryScreen(
+        state = state,
+        onBack = onBack,
+        onRequestDelete = viewModel::onRequestDelete,
+        onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
+        onConfirmDelete = viewModel::onConfirmDelete,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+public fun SummaryScreen(
+    state: SummaryUiState,
+    onBack: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onDismissDeleteDialog: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (state.showDeleteConfirmation) {
+        DeleteWorkoutConfirmationDialog(
+            onDismiss = onDismissDeleteDialog,
+            onConfirm = onConfirmDelete
+        )
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = PureRunBackground,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(text = stringResource(R.string.summary_title))
+                        if (state.dateTimeText.isNotEmpty()) {
+                            Text(
+                                text = state.dateTimeText,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.history_back)
+                        )
+                    }
+                },
+                actions = {
+                    if (!state.isLoading && !state.notFound) {
+                        IconButton(onClick = onRequestDelete) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = stringResource(R.string.history_delete_action)
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = PureRunBackground,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    actionIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
+        }
+    ) { innerPadding ->
+        when {
+            state.isLoading -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = PureRunRunningAccent)
+                }
+            }
+
+            state.notFound -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.summary_not_found),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            else -> {
+                SummaryBody(
+                    state = state,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryBody(state: SummaryUiState, modifier: Modifier = Modifier) {
+    val rows = state.segments.map { seg ->
+        val isRun = seg.type == SegmentType.RUNNING
+        val label = if (isRun) {
+            stringResource(R.string.summary_segment_label_running, seg.sequenceNumber)
+        } else {
+            stringResource(R.string.summary_segment_label_walking, seg.sequenceNumber)
+        }
+        SegmentRowUiModel(
+            id = seg.id,
+            isRunning = isRun,
+            label = label,
+            paceText = seg.paceText,
+            distanceText = seg.distanceText,
+            durationText = seg.durationText,
+            isActive = false
+        )
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "summary_map") {
+            SummaryRouteMapCard(
+                polylines = state.polylines,
+                allPoints = state.allPoints
+            )
+        }
+        item(key = "summary_kpis") {
+            SummaryKpiCard(state = state)
+        }
+        item(key = "summary_segments_header") {
+            Text(
+                text = stringResource(R.string.summary_segments_header, rows.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+        items(items = rows, key = { it.id }) { row ->
+            SegmentBreakdownRow(item = row)
+        }
+    }
+}
+
+@Composable
+private fun SummaryRouteMapCard(
+    polylines: List<SummaryPolylineUiModel>,
+    allPoints: List<SummaryCoordinate>
+) {
+    val initialCenter = allPoints.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
+        ?: DefaultSummaryLatLng
+    val cameraPositionState = rememberCameraPositionState {
+        position = CameraPosition.fromLatLngZoom(initialCenter, SINGLE_POINT_ZOOM)
+    }
+    var isMapLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isMapLoaded, allPoints) {
+        if (!isMapLoaded || allPoints.isEmpty()) {
+            return@LaunchedEffect
+        }
+        if (allPoints.size == 1) {
+            val single = LatLng(allPoints.first().latitude, allPoints.first().longitude)
+            runCatching {
+                cameraPositionState.move(
+                    CameraUpdateFactory.newLatLngZoom(single, SINGLE_POINT_ZOOM)
+                )
+            }
+            return@LaunchedEffect
+        }
+        val builder = LatLngBounds.Builder()
+        allPoints.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
+        runCatching {
+            cameraPositionState.move(
+                CameraUpdateFactory.newLatLngBounds(builder.build(), ROUTE_BOUNDS_PADDING_PX)
+            )
+        }
+    }
+
+    val mapProperties = remember {
+        MapProperties(mapStyleOptions = MapStyleOptions(DarkMapStyle.JSON))
+    }
+    val mapUiSettings = remember {
+        MapUiSettings(
+            zoomControlsEnabled = false,
+            myLocationButtonEnabled = false,
+            compassEnabled = false,
+            mapToolbarEnabled = false
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(PureRunSurface),
+        contentAlignment = Alignment.Center
+    ) {
+        if (allPoints.isEmpty()) {
+            Text(
+                text = stringResource(R.string.summary_no_route_points),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            GoogleMap(
+                modifier = Modifier.fillMaxSize(),
+                cameraPositionState = cameraPositionState,
+                properties = mapProperties,
+                uiSettings = mapUiSettings,
+                onMapLoaded = { isMapLoaded = true }
+            ) {
+                for (line in polylines) {
+                    val color = when (line.type) {
+                        SegmentType.RUNNING -> PureRunRunningAccent
+                        SegmentType.WALKING -> PureRunWalkingAccent
+                    }
+                    Polyline(
+                        points = line.coordinates.map { LatLng(it.latitude, it.longitude) },
+                        color = color,
+                        width = SUMMARY_POLYLINE_WIDTH_PX,
+                        jointType = JointType.ROUND,
+                        startCap = RoundCap(),
+                        endCap = RoundCap()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryKpiCard(state: SummaryUiState) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(PureRunSurface)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.Start) {
+            Text(
+                text = stringResource(R.string.summary_kpi_running_pace),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = state.overallRunningPaceText,
+                style = MaterialTheme.typography.headlineMedium,
+                color = PureRunRunningAccent
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_total_distance),
+                value = state.totalDistanceText,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_total_time),
+                value = state.totalDurationText,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_running_distance),
+                value = state.totalRunningDistanceText,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_walking_time),
+                value = state.totalWalkingTimeText,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryKpiTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(PureRunSurfaceContainer)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Text(
+            text = value,
+            style = PureRunNumericStyles.secondaryMetric,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_title">歷史紀錄</string>
+    <string name="history_back">返回</string>
+    <string name="history_empty_title">尚無跑步紀錄</string>
+    <string name="history_empty_body">在首頁按下「開始跑步」，完成後將會顯示純跑步配速與雙色路線摘要。</string>
+    <string name="history_metric_distance">總距離</string>
+    <string name="history_metric_duration">總時間</string>
+    <string name="history_metric_run_pace">純跑配速</string>
+    <string name="history_delete_action">刪除紀錄</string>
+    <string name="history_delete_dialog_title">確定刪除這筆跑步紀錄？</string>
+    <string name="history_delete_dialog_body">刪除後將從本機資料庫永久移除路線與分段資料，無法復原。</string>
+    <string name="history_delete_confirm">刪除</string>
+    <string name="history_delete_cancel">取消</string>
+    <string name="summary_title">跑步摘要</string>
+    <string name="summary_not_found">找不到這筆跑步紀錄</string>
+    <string name="summary_kpi_running_pace">純跑步平均配速（不含走路）</string>
+    <string name="summary_kpi_total_distance">總距離</string>
+    <string name="summary_kpi_total_time">總時間</string>
+    <string name="summary_kpi_running_distance">純跑步距離</string>
+    <string name="summary_kpi_walking_time">總走路時間</string>
+    <string name="summary_segments_header">分段明細 (%1$d)</string>
+    <string name="summary_segment_label_running">跑步 #%1$d</string>
+    <string name="summary_segment_label_walking">走路 #%1$d</string>
+    <string name="summary_no_route_points">本次運動無 GPS 軌跡點</string>
+</resources>
