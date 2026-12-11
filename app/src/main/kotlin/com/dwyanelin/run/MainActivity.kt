@@ -13,8 +13,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dwyanelin.run.core.designsystem.theme.PureRunTheme
 import com.dwyanelin.run.navigation.PureRunNavHost
-import com.dwyanelin.run.updater.ApkInstaller
 import com.dwyanelin.run.updater.AppUpdateViewModel
+import com.dwyanelin.run.updater.ReleaseBrowserLauncher
 import com.dwyanelin.run.updater.UpdateCheckStatus
 import com.dwyanelin.run.updater.UpdatePromptDialog
 import dagger.hilt.android.AndroidEntryPoint
@@ -33,11 +33,11 @@ public class MainActivity : ComponentActivity() {
                 val updateViewModel: AppUpdateViewModel = hiltViewModel()
                 val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
 
-                LaunchedEffect(updateState.pendingInstallContentUri) {
-                    val uri = updateState.pendingInstallContentUri
-                    if (uri != null) {
-                        updateViewModel.onInstallIntentConsumed()
-                        ApkInstaller.launchSystemInstaller(context, uri)
+                LaunchedEffect(updateState.pendingReleasePageUrl) {
+                    val releaseUrl = updateState.pendingReleasePageUrl
+                    if (releaseUrl != null) {
+                        updateViewModel.onReleasePageLaunched()
+                        ReleaseBrowserLauncher.openReleasePage(context, releaseUrl)
                     }
                 }
 
@@ -64,7 +64,7 @@ public class MainActivity : ComponentActivity() {
                 if (updateState.showDialog) {
                     UpdatePromptDialog(
                         state = updateState,
-                        onConfirmUpdate = updateViewModel::onConfirmDownloadAndInstall,
+                        onOpenReleasePage = updateViewModel::onOpenReleasePage,
                         onDismiss = updateViewModel::onDismissDialog
                     )
                 }

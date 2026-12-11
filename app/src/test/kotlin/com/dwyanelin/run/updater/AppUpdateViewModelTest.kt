@@ -3,7 +3,6 @@ package com.dwyanelin.run.updater
 import com.dwyanelin.run.core.domain.model.AppUpdateInfo
 import com.dwyanelin.run.core.domain.model.AppVersion
 import com.dwyanelin.run.core.domain.model.UpdateCheckResult
-import com.dwyanelin.run.core.domain.model.UpdateInstallResult
 import com.dwyanelin.run.core.domain.port.AppUpdateRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,15 +24,10 @@ class AppUpdateViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private class FakeAppUpdateRepository : AppUpdateRepository {
-        override val installedVersion: AppVersion = AppVersion(105, "1.0.105")
+        override val installedVersion: AppVersion = AppVersion(106, "1.0.106")
         var nextCheckResult: UpdateCheckResult = UpdateCheckResult.UpToDate
-        var nextInstallResult: UpdateInstallResult =
-            UpdateInstallResult.ReadyToInstall("content://purerun/PureRun-v1.0.106-release.apk")
 
         override suspend fun checkForUpdate(force: Boolean): UpdateCheckResult = nextCheckResult
-
-        override suspend fun downloadAndVerifyUpdate(info: AppUpdateInfo): UpdateInstallResult =
-            nextInstallResult
     }
 
     @BeforeEach
@@ -47,49 +41,43 @@ class AppUpdateViewModelTest {
     }
 
     @Test
-    fun `silent launch check stays idle when offline and manual check prompts update install`() =
-        runTest {
-            val repo = FakeAppUpdateRepository()
-            repo.nextCheckResult = UpdateCheckResult.Failed("offline")
+    fun `stays idle on launch and opens github release url only on user confirmation`() = runTest {
+        val repo = FakeAppUpdateRepository()
+        val viewModel = AppUpdateViewModel(repo)
+        runCurrent()
+        assertEquals(UpdateCheckStatus.IDLE, viewModel.uiState.value.checkStatus)
+        assertFalse(viewModel.uiState.value.showDialog)
 
-            val viewModel = AppUpdateViewModel(repo)
-            runCurrent()
-            assertEquals(UpdateCheckStatus.IDLE, viewModel.uiState.value.checkStatus)
-            assertFalse(viewModel.uiState.value.showDialog)
+        val releaseUrl = "https://github.com/dwyanelin/run/releases/tag/v1.0.107"
+        val info = AppUpdateInfo(
+            version = AppVersion(107, "1.0.107"),
+            releaseNotes = "Play Protect safe release",
+            releasePageUrl = releaseUrl,
+            apkFileName = "PureRun-v1.0.107-release.apk",
+            expectedSha256 = "a".repeat(64)
+        )
+        repo.nextCheckResult = UpdateCheckResult.UpdateAvailable(info)
+        viewModel.checkForUpdate(force = true)
+        runCurrent()
 
-            val dlBase = "https://github.com/dwyanelin/run/releases/download/v1.0.106"
-            val info = AppUpdateInfo(
-                version = AppVersion(106, "1.0.106"),
-                releaseNotes = "New v1 release",
-                apkDownloadUrl = "$dlBase/a.apk",
-                checksumsDownloadUrl = "$dlBase/checksums.txt",
-                apkFileName = "a.apk"
-            )
-            repo.nextCheckResult = UpdateCheckResult.UpdateAvailable(info)
-            viewModel.checkForUpdate(force = true)
-            runCurrent()
+        assertEquals(UpdateCheckStatus.AVAILABLE, viewModel.uiState.value.checkStatus)
+        assertTrue(viewModel.uiState.value.showDialog)
 
-            assertEquals(UpdateCheckStatus.AVAILABLE, viewModel.uiState.value.checkStatus)
-            assertTrue(viewModel.uiState.value.showDialog)
+        viewModel.onOpenReleasePage()
+        assertFalse(viewModel.uiState.value.showDialog)
+        assertEquals(releaseUrl, viewModel.uiState.value.pendingReleasePageUrl)
 
-            // Checksum mismatch surfaces error cleanly without emitting install URI
-            repo.nextInstallResult = UpdateInstallResult.ChecksumMismatch
-            viewModel.onConfirmDownloadAndInstall()
-            runCurrent()
-            assertEquals(UpdateErrorType.CHECKSUM_MISMATCH, viewModel.uiState.value.errorType)
-            assertNull(viewModel.uiState.value.pendingInstallContentUri)
+        viewModel.onReleasePageLaunched()
+        assertNull(viewModel.uiState.value.pendingReleasePageUrl)
 
-            // Valid download emits install URI and closes dialog
-            repo.nextInstallResult = UpdateInstallResult.ReadyToInstall("content://purerun/a.apk")
-            viewModel.onConfirmDownloadAndInstall()
-            runCurrent()
-            assertFalse(viewModel.uiState.value.showDialog)
-            assertEquals(
-                "content://purerun/a.apk",
-                viewModel.uiState.value.pendingInstallContentUri
-            )
+        repo.nextCheckResult = UpdateCheckResult.UpToDate
+        viewModel.checkForUpdate(force = true)
+        runCurrent()
+        assertEquals(UpdateCheckStatus.UP_TO_DATE, viewModel.uiState.value.checkStatus)
 
-            viewModel.onInstallIntentConsumed()
-            assertNull(viewModel.uiState.value.pendingInstallContentUri)
-        }
+        repo.nextCheckResult = UpdateCheckResult.Failed("offline")
+        viewModel.checkForUpdate(force = true)
+        runCurrent()
+        assertEquals(UpdateCheckStatus.FAILED, viewModel.uiState.value.checkStatus)
+    }
 }

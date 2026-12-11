@@ -257,38 +257,33 @@ class WorkoutAggregateAndModelsTest {
         assertEquals("id-1", generator.nextId())
 
         val ver = AppVersion(2, "1.0.2")
+        val sha = "a".repeat(64)
         assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "", "https://c", "a.apk")
+            AppUpdateInfo(ver, "notes", "", "a.apk", sha)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "https://a", "", "a.apk")
+            AppUpdateInfo(ver, "notes", "https://r", " ", sha)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "https://a", "https://c", " ")
+            AppUpdateInfo(ver, "notes", "https://r", "a.apk", " ")
         }
-        val info = AppUpdateInfo(ver, "notes", "https://a", "https://c", "a.apk")
-        val infoCopy = AppUpdateInfo(ver, "notes", "https://a", "https://c", "a.apk")
+        val info = AppUpdateInfo(ver, "notes", "https://r", "a.apk", sha)
+        val infoCopy = AppUpdateInfo(ver, "notes", "https://r", "a.apk", sha)
         assertEquals(info, info)
         assertEquals(info, infoCopy)
         assertNotEquals(
             info,
-            AppUpdateInfo(AppVersion(3, "1.0.3"), "notes", "https://a", "https://c", "a.apk")
+            AppUpdateInfo(AppVersion(3, "1.0.3"), "notes", "https://r", "a.apk", sha)
         )
-        assertNotEquals(info, AppUpdateInfo(ver, "other", "https://a", "https://c", "a.apk"))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://b", "https://c", "a.apk"))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://a", "https://d", "a.apk"))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://a", "https://c", "b.apk"))
+        assertNotEquals(info, AppUpdateInfo(ver, "other", "https://r", "a.apk", sha))
+        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://b", "a.apk", sha))
+        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://r", "b.apk", sha))
+        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://r", "a.apk", "b".repeat(64)))
         assertFalse(info.equals("info"))
         assertEquals(info.hashCode(), infoCopy.hashCode())
 
         assertSame(UpdateCheckResult.UpToDate, UpdateCheckResult.UpToDate)
         assertEquals(info, UpdateCheckResult.UpdateAvailable(info).info)
         assertEquals("offline", UpdateCheckResult.Failed("offline").reason)
-        assertEquals(
-            "content://apk",
-            UpdateInstallResult.ReadyToInstall("content://apk").contentUriString
-        )
-        assertSame(UpdateInstallResult.ChecksumMismatch, UpdateInstallResult.ChecksumMismatch)
-        assertEquals("io", UpdateInstallResult.Failed("io").reason)
     }
 }

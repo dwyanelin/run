@@ -2,15 +2,12 @@
 <resources>
     <string name="app_name">PureRun</string>
     <string name="update_dialog_title">發現新版本 v%1$s</string>
-    <string name="update_dialog_default_notes">已發佈新的簽章版本，更新過程將保留所有本機跑步紀錄。</string>
-    <string name="update_dialog_downloading">正在下載並進行 SHA-256 安全校驗…</string>
-    <string name="update_dialog_confirm">立即更新</string>
+    <string name="update_dialog_default_notes">已發佈新的簽章版本，透過瀏覽器前往 GitHub Releases 下載安裝將保留所有本機跑步紀錄。</string>
+    <string name="update_dialog_sha256_label">官方 SHA-256：%1$s</string>
+    <string name="update_dialog_confirm">前往 GitHub 下載</string>
     <string name="update_dialog_later">稍後再說</string>
     <string name="update_status_checking">正在檢查 GitHub Releases 最新版本…</string>
     <string name="update_status_up_to_date">目前已是最新版本</string>
     <string name="update_status_available">發現新版本 v%1$s</string>
     <string name="update_status_failed">無法取得更新資訊，請稍後再試</string>
-    <string name="update_error_checksum_mismatch">SHA-256 校驗不符，已自動刪除檔案並取消安裝。</string>
-    <string name="update_error_download_failed">下載或安裝失敗，請稍後再試。</string>
-    <string name="update_install_permission_hint">請允許 PureRun 安裝未知來源應用程式後再點擊更新。</string>
 </resources>

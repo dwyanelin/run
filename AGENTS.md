@@ -91,5 +91,5 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
   - Personal tokens, credentials, or personal GPS logs
 - Store secrets strictly in gitignored `local.properties` (local) and GitHub Actions Secrets (CI).
 - Restrict the Google Maps API Key by Android package name and signing certificate SHA-1.
-- The in-app updater MUST verify the downloaded APK's **SHA-256 checksum** against `checksums.txt` before invoking Android's system package installer.
+- Release CD publishes signed APKs alongside SHA-256 `checksums.txt`; the in-app update checker MUST validate release metadata & `checksums.txt` over HTTPS and hand off downloads to the official GitHub Releases page in the system browser (never declaring `REQUEST_INSTALL_PACKAGES` or self-installing APKs, avoiding Play Protect dropper heuristics).
 - Zero third-party analytics, crash-reporting SDKs, or cloud telemetry.
