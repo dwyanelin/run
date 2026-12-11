@@ -121,12 +121,12 @@ A personal, distraction-free Android running app built to eliminate the bloat of
   - Builds signed Release APK using keystore from GitHub Actions Secrets.
   - Generates `checksums.txt` containing the APK's SHA-256 hash.
   - Publishes a GitHub Release attaching the signed APK and `checksums.txt`.
-- **In-App Update Flow**:
-  - On app launch (non-blocking, throttled/silent on network error) or manual tap in Settings, queries the Public GitHub Releases API (`GET /repos/<owner>/<repo>/releases/latest`).
+- **In-App Update Check & Browser Handoff Flow (Play Protect Safe)**:
+  - Upon explicit user tap in Settings ("檢查更新"), queries the Public GitHub Releases API (`GET /repos/<owner>/<repo>/releases/latest`) and verifies the published `checksums.txt` SHA-256 entry.
   - Compares remote version against installed `BuildConfig.VERSION_CODE`.
-  - If newer: displays a clean Material 3 update banner/dialog with release notes.
-  - Upon user confirmation: downloads APK to app cache, verifies **SHA-256 checksum** against `checksums.txt`, and opens Android's native system install prompt via `FileProvider` (`REQUEST_INSTALL_PACKAGES`).
-- **AC**: Merging a PR to `main` publishes a verifiable Release APK; opening the older app on phone detects the update, verifies SHA-256, and completes update in one tap without losing Room workout data.
+  - If newer: displays a clean Material 3 update dialog with release notes and verified SHA-256 fingerprint preview.
+  - Upon user confirmation: opens the official HTTPS GitHub Release page (`https://github.com/<owner>/<repo>/releases/tag/...`) in the system browser so the user downloads and installs via Android's standard browser flow — intentionally avoiding `REQUEST_INSTALL_PACKAGES` and in-app APK self-installation so Google Play Protect does not flag the sideloaded APK as a malware dropper.
+- **AC**: Merging a PR to `main` publishes a verifiable Release APK + `checksums.txt`; tapping "檢查更新" in Settings detects the newer release, validates its `checksums.txt` SHA-256 metadata, and opens the official GitHub Release page without losing Room workout data on upgrade.
 
 ---
 
