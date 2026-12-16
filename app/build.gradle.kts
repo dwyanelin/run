@@ -71,7 +71,6 @@ android {
         versionName = resolvedVersionName
 
         manifestPlaceholders["MAPS_API_KEY"] = resolvedMapsApiKey
-        buildConfigField("String", "GITHUB_REPOSITORY", "\"dwyanelin/run\"")
     }
 
     signingConfigs {

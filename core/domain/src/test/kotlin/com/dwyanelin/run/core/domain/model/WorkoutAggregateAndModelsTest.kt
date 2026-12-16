@@ -256,34 +256,43 @@ class WorkoutAggregateAndModelsTest {
         val generator = IdGenerator { "id-1" }
         assertEquals("id-1", generator.nextId())
 
-        val ver = AppVersion(2, "1.0.2")
-        val sha = "a".repeat(64)
+        assertEquals(5, AppUpdateInstallState.entries.size)
+        assertEquals(AppUpdateInstallState.IDLE, AppUpdateInstallState.valueOf("IDLE"))
+
         assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "", "a.apk", sha)
+            UpdateCheckResult.UpdateAvailable(0)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "https://r", " ", sha)
+            UpdateCheckResult.UpdateAvailable(-1)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            AppUpdateInfo(ver, "notes", "https://r", "a.apk", " ")
-        }
-        val info = AppUpdateInfo(ver, "notes", "https://r", "a.apk", sha)
-        val infoCopy = AppUpdateInfo(ver, "notes", "https://r", "a.apk", sha)
-        assertEquals(info, info)
-        assertEquals(info, infoCopy)
-        assertNotEquals(
-            info,
-            AppUpdateInfo(AppVersion(3, "1.0.3"), "notes", "https://r", "a.apk", sha)
-        )
-        assertNotEquals(info, AppUpdateInfo(ver, "other", "https://r", "a.apk", sha))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://b", "a.apk", sha))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://r", "b.apk", sha))
-        assertNotEquals(info, AppUpdateInfo(ver, "notes", "https://r", "a.apk", "b".repeat(64)))
-        assertFalse(info.equals("info"))
-        assertEquals(info.hashCode(), infoCopy.hashCode())
+        val available = UpdateCheckResult.UpdateAvailable(108)
+        val availableSame = UpdateCheckResult.UpdateAvailable(108)
+        val availableOther = UpdateCheckResult.UpdateAvailable(109)
+        assertEquals(available, available)
+        assertEquals(available, availableSame)
+        assertEquals(108, available.availableVersionCode)
+        assertEquals(available.hashCode(), availableSame.hashCode())
+        assertNotEquals(available, availableOther)
+        assertFalse(available.equals("108"))
+
+        val failed = UpdateCheckResult.Failed("offline")
+        val failedSame = UpdateCheckResult.Failed("offline")
+        val failedOther = UpdateCheckResult.Failed("timeout")
+        assertEquals(failed, failed)
+        assertEquals(failed, failedSame)
+        assertEquals("offline", failed.reason)
+        assertEquals(failed.hashCode(), failedSame.hashCode())
+        assertNotEquals(failed, failedOther)
+        assertFalse(failed.equals("offline"))
 
         assertSame(UpdateCheckResult.UpToDate, UpdateCheckResult.UpToDate)
-        assertEquals(info, UpdateCheckResult.UpdateAvailable(info).info)
-        assertEquals("offline", UpdateCheckResult.Failed("offline").reason)
+        assertSame(
+            UpdateCheckResult.DownloadedReadyToInstall,
+            UpdateCheckResult.DownloadedReadyToInstall
+        )
+        assertSame(
+            UpdateCheckResult.UnavailableOutsidePlay,
+            UpdateCheckResult.UnavailableOutsidePlay
+        )
     }
 }

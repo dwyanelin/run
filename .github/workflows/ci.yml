@@ -61,7 +61,8 @@ jobs:
             :core:domain:test \
             :core:domain:koverVerify \
             testDebugUnitTest \
-            assembleRelease
+            assembleRelease \
+            bundleRelease
 
       - name: Clean up temporary keystore
         if: always()

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PureRun Privacy Policy / 隱私權政策</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #161b22;
+      --text: #e6edf3;
+      --muted: #9da7b3;
+      --accent: #a8ff60;
+      --border: #27303d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem 4rem;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      line-height: 1.7;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 2rem;
+    }
+    h1 { margin-top: 0; font-size: 1.75rem; color: var(--accent); }
+    h2 { margin-top: 1.75rem; font-size: 1.15rem; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+    p, li { color: var(--muted); }
+    strong { color: var(--text); }
+    .meta { font-size: 0.9rem; color: var(--muted); margin-bottom: 1.5rem; }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 2.25rem 0; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>PureRun 隱私權政策</h1>
+    <p class="meta">最後更新日期：2026 年 12 月 16 日 · 應用程式套件：<code>com.dwyanelin.run</code></p>
+
+    <p><strong>PureRun</strong> 是一款 100% 本機優先（Local-First）、免登入、無廣告且零追蹤的個人 Android 跑步紀錄應用程式。我們高度重視您的隱私，絕不蒐集、上傳、出售或與第三方分享您的個人資料或 GPS 軌跡。</p>
+
+    <h2>1. 我們如何處理定位資訊（GPS）</h2>
+    <ul>
+      <li><strong>使用目的</strong>：僅在您主動點擊「開始跑步」後，透過精準定位（<code>ACCESS_FINE_LOCATION</code>）與前景定位服務（<code>FOREGROUND_SERVICE_LOCATION</code>）於裝置本機計算距離、配速、跑／走自動分段，並在即時地圖上繪製您的跑步路線。</li>
+      <li><strong>背景與鎖定螢幕</strong>：在您主動開啟跑步紀錄期間，前景服務會顯示持續通知，確保鎖定螢幕時軌跡不中斷；當您長按結束跑步後，定位監聽會立即釋放。</li>
+      <li><strong>資料儲存</strong>：所有運動紀錄、分段配速與 GPS 座標僅儲存在您手機本機的 SQLite（Room）資料庫中，絕不上傳至開發者伺服器。</li>
+    </ul>
+
+    <h2>2. 第三方服務</h2>
+    <ul>
+      <li><strong>Google Maps SDK for Android</strong>：用於顯示地圖圖磚與繪製路線。使用地圖顯示功能時，Google Maps SDK 可能會依 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 隱私權政策</a> 載入地圖圖資。</li>
+      <li><strong>Google Play 服務與應用程式內更新</strong>：僅用於透過 Google Play 安全分發與更新 PureRun。</li>
+      <li>PureRun <strong>不包含</strong>任何廣告 SDK、第三方分析工具、崩潰遙測或使用者行為追蹤器。</li>
+    </ul>
+
+    <h2>3. 資料控制與刪除</h2>
+    <p>您完全掌控自己的所有本機運動資料：可隨時在應用程式的「歷史紀錄」中刪除單筆紀錄，或透過 Android 系統清除應用程式資料／解除安裝來永久刪除所有本機資料。</p>
+
+    <h2>4. 聯絡方式</h2>
+    <p>若您對本隱私權政策有任何疑問，請透過電子郵件聯絡開發者：<a href="mailto:dw3lin@gmail.com">dw3lin@gmail.com</a>。</p>
+
+    <hr />
+
+    <h1>PureRun Privacy Policy</h1>
+    <p class="meta">Last updated: December 16, 2026 · Package ID: <code>com.dwyanelin.run</code></p>
+
+    <p><strong>PureRun</strong> is a 100% local-first, zero-login, ad-free personal Android running application. We do not collect, transmit, sell, or share your personal information or GPS workout tracks with any developer-controlled server.</p>
+
+    <h2>1. Location Data Usage</h2>
+    <ul>
+      <li><strong>Purpose</strong>: Precise location (<code>ACCESS_FINE_LOCATION</code>) and foreground location service (<code>FOREGROUND_SERVICE_LOCATION</code>) are used solely on-device during an active workout you explicitly start, to compute distance, pace, automatic run/walk splits, and render your route on the map.</li>
+      <li><strong>Screen-Off Tracking</strong>: While a workout is active, a visible foreground service notification runs so GPS tracking continues when the screen is off. Location updates stop immediately when you end the workout.</li>
+      <li><strong>Storage</strong>: All workouts, segments, and GPS coordinates remain strictly on your device in a local Room (SQLite) database.</li>
+    </ul>
+
+    <h2>2. Third-Party Services</h2>
+    <ul>
+      <li><strong>Google Maps SDK for Android</strong>: Used to display map tiles and route polylines, subject to the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.</li>
+      <li><strong>Google Play In-App Updates</strong>: Used strictly to check for and install official updates distributed through Google Play.</li>
+      <li>PureRun contains <strong>zero</strong> advertising SDKs, analytics SDKs, crash-reporting telemetry, or third-party trackers.</li>
+    </ul>
+
+    <h2>3. Data Retention &amp; Deletion</h2>
+    <p>You can delete individual workouts inside the app's History screen at any time, or remove all local data by clearing app storage or uninstalling PureRun.</p>
+
+    <h2>4. Contact</h2>
+    <p>If you have any questions about this Privacy Policy, please contact the developer at <a href="mailto:dw3lin@gmail.com">dw3lin@gmail.com</a>.</p>
+  </main>
+</body>
+</html>
