@@ -3,27 +3,44 @@ package com.dwyanelin.run.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dwyanelin.run.core.domain.model.DetectionConfig
+import com.dwyanelin.run.core.domain.model.WorkoutBackupExportResult
+import com.dwyanelin.run.core.domain.model.WorkoutBackupImportResult
+import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
+import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 public class SettingsViewModel @Inject constructor(
-    private val configRepository: DetectionConfigRepository
+    private val configRepository: DetectionConfigRepository,
+    private val backupRepository: WorkoutBackupRepository
 ) : ViewModel() {
-    public val uiState: StateFlow<SettingsUiState> = configRepository.observeConfig()
-        .map(::mapConfigToUiState)
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = mapConfigToUiState(DetectionConfig.default())
-        )
+    private data class BackupUiSlice(
+        val status: BackupStatus = BackupStatus.Idle,
+        val pendingExportPayload: WorkoutBackupPayload? = null
+    )
+
+    private val backupSlice = MutableStateFlow(BackupUiSlice())
+
+    public val uiState: StateFlow<SettingsUiState> = combine(
+        configRepository.observeConfig(),
+        backupSlice
+    ) { config, backup ->
+        mapToUiState(config, backup)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = mapToUiState(DetectionConfig.default(), BackupUiSlice())
+    )
 
     public fun onIntent(intent: SettingsUiIntent) {
         when (intent) {
@@ -31,6 +48,16 @@ public class SettingsViewModel @Inject constructor(
             is SettingsUiIntent.OnWalkToRunChanged -> updateWalkToRun(intent.kmh)
             is SettingsUiIntent.OnDebounceSecondsChanged -> updateDebounce(intent.seconds)
             SettingsUiIntent.OnResetToDefault -> resetToDefault()
+            SettingsUiIntent.OnExportBackupClicked -> prepareExport()
+            SettingsUiIntent.OnExportPickerLaunched -> clearPendingPayload()
+            SettingsUiIntent.OnExportPickerCancelled -> resetBackupIfBusy()
+            is SettingsUiIntent.OnExportFileWritten -> handleExportWritten(
+                success = intent.success,
+                workoutCount = intent.workoutCount
+            )
+
+            is SettingsUiIntent.OnImportJsonLoaded -> importBackup(intent.rawJson)
+            SettingsUiIntent.OnImportReadFailed -> setBackupFailed()
         }
     }
 
@@ -101,14 +128,101 @@ public class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun mapConfigToUiState(config: DetectionConfig): SettingsUiState = SettingsUiState(
-        runToWalkThresholdKmh = config.runToWalkThresholdKmh,
-        walkToRunThresholdKmh = config.walkToRunThresholdKmh,
-        runToWalkPacePreview = config.runToWalkPacePreview().formatWithUnit(),
-        walkToRunPacePreview = config.walkToRunPacePreview().formatWithUnit(),
-        debounceSeconds = config.debounceSeconds,
-        isDefault = config == DetectionConfig.default()
-    )
+    private fun prepareExport() {
+        if (backupSlice.value.status == BackupStatus.InProgress) {
+            return
+        }
+        backupSlice.update { it.copy(status = BackupStatus.InProgress) }
+        viewModelScope.launch {
+            when (val result = backupRepository.exportCompletedWorkouts()) {
+                WorkoutBackupExportResult.Empty -> backupSlice.update {
+                    it.copy(
+                        status = BackupStatus.ExportEmpty,
+                        pendingExportPayload = null
+                    )
+                }
+
+                is WorkoutBackupExportResult.Ready -> backupSlice.update {
+                    it.copy(
+                        status = BackupStatus.InProgress,
+                        pendingExportPayload = result.payload
+                    )
+                }
+
+                is WorkoutBackupExportResult.Failed -> backupSlice.update {
+                    it.copy(
+                        status = BackupStatus.Failed,
+                        pendingExportPayload = null
+                    )
+                }
+            }
+        }
+    }
+
+    private fun clearPendingPayload() {
+        backupSlice.update { it.copy(pendingExportPayload = null) }
+    }
+
+    private fun resetBackupIfBusy() {
+        backupSlice.update { state ->
+            state.copy(
+                status = if (state.status == BackupStatus.InProgress) {
+                    BackupStatus.Idle
+                } else {
+                    state.status
+                },
+                pendingExportPayload = null
+            )
+        }
+    }
+
+    private fun handleExportWritten(success: Boolean, workoutCount: Int) {
+        backupSlice.update {
+            it.copy(
+                status = if (success) BackupStatus.Exported(workoutCount) else BackupStatus.Failed,
+                pendingExportPayload = null
+            )
+        }
+    }
+
+    private fun importBackup(rawJson: String) {
+        backupSlice.update { it.copy(status = BackupStatus.InProgress) }
+        viewModelScope.launch {
+            when (val result = backupRepository.importWorkoutsFromJson(rawJson)) {
+                is WorkoutBackupImportResult.Success -> backupSlice.update {
+                    it.copy(
+                        status = BackupStatus.Imported(
+                            importedCount = result.importedCount,
+                            skippedCount = result.skippedCount
+                        )
+                    )
+                }
+
+                is WorkoutBackupImportResult.Failed -> setBackupFailed()
+            }
+        }
+    }
+
+    private fun setBackupFailed() {
+        backupSlice.update {
+            it.copy(
+                status = BackupStatus.Failed,
+                pendingExportPayload = null
+            )
+        }
+    }
+
+    private fun mapToUiState(config: DetectionConfig, backup: BackupUiSlice): SettingsUiState =
+        SettingsUiState(
+            runToWalkThresholdKmh = config.runToWalkThresholdKmh,
+            walkToRunThresholdKmh = config.walkToRunThresholdKmh,
+            runToWalkPacePreview = config.runToWalkPacePreview().formatWithUnit(),
+            walkToRunPacePreview = config.walkToRunPacePreview().formatWithUnit(),
+            debounceSeconds = config.debounceSeconds,
+            isDefault = config == DetectionConfig.default(),
+            backupStatus = backup.status,
+            pendingExportPayload = backup.pendingExportPayload
+        )
 
     private fun snapToHalfStep(value: Double): Double =
         (value * HALF_STEP_MULTIPLIER).roundToInt() / HALF_STEP_MULTIPLIER
