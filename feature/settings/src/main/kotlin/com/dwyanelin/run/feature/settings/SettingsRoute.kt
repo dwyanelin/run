@@ -1,5 +1,9 @@
 package com.dwyanelin.run.feature.settings
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,8 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -29,11 +35,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -44,7 +56,12 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.DetectionConfig
+import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
+import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val RUN_TO_WALK_SLIDER_MIN = 3.0f
 private const val RUN_TO_WALK_SLIDER_MAX = 15.0f
@@ -53,6 +70,7 @@ private const val WALK_TO_RUN_SLIDER_MIN = 3.5f
 private const val WALK_TO_RUN_SLIDER_MAX = 16.0f
 private const val WALK_TO_RUN_SLIDER_STEPS = 24
 private const val DEBOUNCE_SLIDER_STEPS = 11
+private const val MIME_TYPE_JSON = "application/json"
 
 @Composable
 public fun SettingsRoute(
@@ -65,6 +83,52 @@ public fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var activeExportPayload by remember { mutableStateOf<WorkoutBackupPayload?>(null) }
+
+    val createDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(MIME_TYPE_JSON)
+    ) { uri ->
+        val payload = activeExportPayload
+        activeExportPayload = null
+        if (uri == null || payload == null) {
+            viewModel.onIntent(SettingsUiIntent.OnExportPickerCancelled)
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            val written = writeUtf8ToUri(context, uri, payload.jsonContent)
+            viewModel.onIntent(
+                SettingsUiIntent.OnExportFileWritten(
+                    success = written,
+                    workoutCount = payload.workoutCount
+                )
+            )
+        }
+    }
+
+    val openDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) {
+            return@rememberLauncherForActivityResult
+        }
+        coroutineScope.launch {
+            val content = readUtf8FromUri(context, uri)
+            if (content == null) {
+                viewModel.onIntent(SettingsUiIntent.OnImportReadFailed)
+            } else {
+                viewModel.onIntent(SettingsUiIntent.OnImportJsonLoaded(content))
+            }
+        }
+    }
+
+    LaunchedEffect(state.pendingExportPayload) {
+        val payload = state.pendingExportPayload ?: return@LaunchedEffect
+        activeExportPayload = payload
+        viewModel.onIntent(SettingsUiIntent.OnExportPickerLaunched)
+        createDocumentLauncher.launch(payload.suggestedFileName)
+    }
 
     SettingsScreen(
         state = state,
@@ -75,6 +139,10 @@ public fun SettingsRoute(
         onWalkToRunChanged = { viewModel.onIntent(SettingsUiIntent.OnWalkToRunChanged(it)) },
         onDebounceChanged = { viewModel.onIntent(SettingsUiIntent.OnDebounceSecondsChanged(it)) },
         onResetToDefault = { viewModel.onIntent(SettingsUiIntent.OnResetToDefault) },
+        onExportBackupClicked = { viewModel.onIntent(SettingsUiIntent.OnExportBackupClicked) },
+        onImportBackupClicked = {
+            openDocumentLauncher.launch(arrayOf(MIME_TYPE_JSON, "text/plain", "*/*"))
+        },
         onCheckUpdateClicked = onCheckUpdateClicked,
         onBack = onBack,
         modifier = modifier
@@ -92,6 +160,8 @@ public fun SettingsScreen(
     onWalkToRunChanged: (Double) -> Unit,
     onDebounceChanged: (Int) -> Unit,
     onResetToDefault: () -> Unit,
+    onExportBackupClicked: () -> Unit,
+    onImportBackupClicked: () -> Unit,
     onCheckUpdateClicked: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -134,6 +204,12 @@ public fun SettingsScreen(
                 onResetToDefault = onResetToDefault
             )
 
+            LocalDataBackupCard(
+                backupStatus = state.backupStatus,
+                onExportBackupClicked = onExportBackupClicked,
+                onImportBackupClicked = onImportBackupClicked
+            )
+
             AboutAndUpdateCard(
                 versionDisplayText = versionDisplayText,
                 updateStatusText = updateStatusText
@@ -144,6 +220,126 @@ public fun SettingsScreen(
         }
     }
 }
+
+@Composable
+private fun LocalDataBackupCard(
+    backupStatus: BackupStatus,
+    onExportBackupClicked: () -> Unit,
+    onImportBackupClicked: () -> Unit
+) {
+    val isBusy = backupStatus == BackupStatus.InProgress
+    val statusText = backupStatusLabel(backupStatus)
+    val statusColor = when (backupStatus) {
+        is BackupStatus.Exported,
+        is BackupStatus.Imported -> PureRunRunningAccent
+
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(PureRunSurface)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.settings_section_backup),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.settings_backup_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (statusText != null) {
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = statusColor
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        FilledTonalButton(
+            onClick = onExportBackupClicked,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.UploadFile,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(text = stringResource(R.string.settings_backup_export))
+        }
+        OutlinedButton(
+            onClick = onImportBackupClicked,
+            enabled = !isBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Download,
+                contentDescription = null,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+            Text(text = stringResource(R.string.settings_backup_import))
+        }
+    }
+}
+
+@Composable
+private fun backupStatusLabel(status: BackupStatus): String? = when (status) {
+    BackupStatus.Idle -> null
+    BackupStatus.InProgress -> stringResource(R.string.settings_backup_status_working)
+    BackupStatus.ExportEmpty -> stringResource(R.string.settings_backup_status_empty)
+    is BackupStatus.Exported -> stringResource(
+        R.string.settings_backup_status_exported,
+        status.workoutCount
+    )
+
+    is BackupStatus.Imported -> if (status.skippedCount > 0) {
+        stringResource(
+            R.string.settings_backup_status_imported_with_skipped,
+            status.importedCount,
+            status.skippedCount
+        )
+    } else {
+        stringResource(R.string.settings_backup_status_imported, status.importedCount)
+    }
+
+    BackupStatus.Failed -> stringResource(R.string.settings_backup_status_failed)
+}
+
+private suspend fun writeUtf8ToUri(context: Context, uri: Uri, content: String): Boolean =
+    withContext(Dispatchers.IO) {
+        try {
+            val stream = context.contentResolver.openOutputStream(uri) ?: return@withContext false
+            stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                writer.write(content)
+            }
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+private suspend fun readUtf8FromUri(context: Context, uri: Uri): String? =
+    withContext(Dispatchers.IO) {
+        try {
+            val stream = context.contentResolver.openInputStream(uri) ?: return@withContext null
+            stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                reader.readText()
+            }
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
 
 @Composable
 private fun DetectionThresholdsCard(

@@ -1,6 +1,21 @@
 package com.dwyanelin.run.feature.settings
 
 import com.dwyanelin.run.core.domain.model.DetectionConfig
+import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
+
+public sealed interface BackupStatus {
+    public object Idle : BackupStatus
+
+    public object InProgress : BackupStatus
+
+    public object ExportEmpty : BackupStatus
+
+    public data class Exported(val workoutCount: Int) : BackupStatus
+
+    public data class Imported(val importedCount: Int, val skippedCount: Int) : BackupStatus
+
+    public object Failed : BackupStatus
+}
 
 public data class SettingsUiState(
     val runToWalkThresholdKmh: Double = DetectionConfig.DEFAULT_RUN_TO_WALK_KMH,
@@ -10,7 +25,9 @@ public data class SettingsUiState(
     val walkToRunPacePreview: String =
         DetectionConfig.default().walkToRunPacePreview().formatWithUnit(),
     val debounceSeconds: Int = DetectionConfig.DEFAULT_DEBOUNCE_SECONDS,
-    val isDefault: Boolean = true
+    val isDefault: Boolean = true,
+    val backupStatus: BackupStatus = BackupStatus.Idle,
+    val pendingExportPayload: WorkoutBackupPayload? = null
 )
 
 public sealed interface SettingsUiIntent {
@@ -21,4 +38,17 @@ public sealed interface SettingsUiIntent {
     public data class OnDebounceSecondsChanged(val seconds: Int) : SettingsUiIntent
 
     public object OnResetToDefault : SettingsUiIntent
+
+    public object OnExportBackupClicked : SettingsUiIntent
+
+    public object OnExportPickerLaunched : SettingsUiIntent
+
+    public object OnExportPickerCancelled : SettingsUiIntent
+
+    public data class OnExportFileWritten(val success: Boolean, val workoutCount: Int) :
+        SettingsUiIntent
+
+    public data class OnImportJsonLoaded(val rawJson: String) : SettingsUiIntent
+
+    public object OnImportReadFailed : SettingsUiIntent
 }
