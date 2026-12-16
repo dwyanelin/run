@@ -11,6 +11,16 @@
     <string name="settings_debounce_value">%1$d 秒</string>
     <string name="settings_debounce_hint">速度連續越過門檻達設定秒數後才確認切段，並回溯切在開始變速的時間點。</string>
     <string name="settings_reset_default">恢復預設值</string>
+    <string name="settings_section_backup">本機資料與備份</string>
+    <string name="settings_backup_hint">所有跑步紀錄與 GPS 軌跡僅儲存在本機；可匯出為 JSON 備份檔妥善保存，或匯入並依紀錄 ID 安全合併（不覆蓋現有紀錄）。</string>
+    <string name="settings_backup_export">匯出本機備份（JSON）</string>
+    <string name="settings_backup_import">匯入並合併備份</string>
+    <string name="settings_backup_status_working">正在處理本機備份資料…</string>
+    <string name="settings_backup_status_empty">目前尚無已完成的跑步紀錄可匯出</string>
+    <string name="settings_backup_status_exported">已成功匯出 %1$d 筆跑步紀錄</string>
+    <string name="settings_backup_status_imported">已成功匯入 %1$d 筆跑步紀錄</string>
+    <string name="settings_backup_status_imported_with_skipped">已匯入 %1$d 筆新紀錄（略過 %2$d 筆已存在紀錄）</string>
+    <string name="settings_backup_status_failed">備份檔案讀取或寫入失敗，請確認檔案格式後再試</string>
     <string name="settings_section_about">應用程式與更新</string>
     <string name="settings_version_label">目前版本</string>
     <string name="settings_check_update">檢查更新</string>

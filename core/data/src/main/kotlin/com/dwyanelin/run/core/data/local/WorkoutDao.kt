@@ -38,6 +38,17 @@ public interface WorkoutDao {
     @Query("SELECT * FROM workout_sessions WHERE id = :sessionId LIMIT 1")
     public suspend fun getSessionById(sessionId: String): SessionWithSegmentsAndPoints?
 
+    @Transaction
+    @Query(
+        "SELECT * FROM workout_sessions " +
+            "WHERE endTimeMillis IS NOT NULL " +
+            "ORDER BY startTimeMillis DESC"
+    )
+    public suspend fun getCompletedSessionsFull(): List<SessionWithSegmentsAndPoints>
+
+    @Query("SELECT id FROM workout_sessions")
+    public suspend fun getAllSessionIds(): List<String>
+
     @Upsert
     public suspend fun upsertSessionEntity(session: WorkoutSessionEntity)
 
