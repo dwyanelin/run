@@ -4,7 +4,7 @@
 > **App Name**: `PureRun`  
 > **Application ID**: `com.dwyanelin.run`  
 > **Target Platform**: Android (Native Kotlin + Jetpack Compose + Material 3; `minSdk = 31`, `compileSdk = 36`, `targetSdk = 36`; primary device: Android 17)  
-> **Repository**: Public GitHub (`dwyanelin/run`) → Signed APK via GitHub Releases + In-App Updater  
+> **Repository & Distribution**: Public GitHub (`dwyanelin/run`) → Signed AAB auto-deployed to Google Play Internal Testing + Google Play In-App Updates  
 > **GCP Project (Maps SDK)**: Dedicated project (e.g., `dwyane-purerun`) linked to Billing Account `01F6AD-24019C-D5461D` (`台新gogo`)
 
 ---
@@ -115,18 +115,18 @@ A personal, distraction-free Android running app built to eliminate the bloat of
   - **版本資訊 & 檢查更新** row.
 - **AC**: Adjusting thresholds persists across app restarts and immediately takes effect on the next workout session.
 
-### F7. CI/CD & In-App Auto-Updater (Public GitHub Releases)
+### F7. CI/CD & Google Play In-App Updates (Internal Testing Track)
 - **CD Pipeline (GitHub Actions on merge to `main`)**:
   - Automatically increments/derives `versionCode` & `versionName`.
-  - Builds signed Release APK using keystore from GitHub Actions Secrets.
-  - Generates `checksums.txt` containing the APK's SHA-256 hash.
-  - Publishes a GitHub Release attaching the signed APK and `checksums.txt`.
-- **In-App Update Check & Browser Handoff Flow (Play Protect Safe)**:
-  - Upon explicit user tap in Settings ("檢查更新"), queries the Public GitHub Releases API (`GET /repos/<owner>/<repo>/releases/latest`) and verifies the published `checksums.txt` SHA-256 entry.
-  - Compares remote version against installed `BuildConfig.VERSION_CODE`.
-  - If newer: displays a clean Material 3 update dialog with release notes and verified SHA-256 fingerprint preview.
-  - Upon user confirmation: opens the official HTTPS GitHub Release page (`https://github.com/<owner>/<repo>/releases/tag/...`) in the system browser so the user downloads and installs via Android's standard browser flow — intentionally avoiding `REQUEST_INSTALL_PACKAGES` and in-app APK self-installation so Google Play Protect does not flag the sideloaded APK as a malware dropper.
-- **AC**: Merging a PR to `main` publishes a verifiable Release APK + `checksums.txt`; tapping "檢查更新" in Settings detects the newer release, validates its `checksums.txt` SHA-256 metadata, and opens the official GitHub Release page without losing Room workout data on upgrade.
+  - Builds signed Release AAB (`bundleRelease`) with full R8 shrinking, obfuscation, and `mapping.txt` using the upload keystore from GitHub Actions Secrets.
+  - Verifies the AAB upload signature with `jarsigner`, uploads the `.aab` + `mapping.txt` automatically to Google Play **Internal Testing (`internal`)** track via Google Play Developer API (`PLAY_SERVICE_ACCOUNT_JSON`), and archives the `.aab` + SHA-256 `checksums.txt` on GitHub Releases.
+- **In-App Update Flow (Google Play Core)**:
+  - Google Play manages background auto-updates automatically with Play App Signing trust and zero Play Protect warnings.
+  - On app launch (silent check) and on user tap in Settings ("檢查更新"), PureRun queries Google Play's official **In-App Updates API (`AppUpdateType.FLEXIBLE`)**.
+  - If a newer release is available: displays a Material 3 dialog and launches Google Play's native flexible update flow (`startUpdateFlowForResult`).
+  - Once downloaded in the background: prompts the user to restart and apply (`completeUpdate()`) seamlessly without losing Room workout data.
+  - Strictly avoids `REQUEST_INSTALL_PACKAGES` and custom APK installers to comply with Google Play's Device and Network Abuse policy.
+- **AC**: Merging a PR to `main` publishes a signed AAB + `mapping.txt` to Google Play Internal Testing; installed devices receive seamless Play updates and in-app flexible update prompts without losing Room workout data.
 
 ---
 

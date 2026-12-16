@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PureRun</string>
-    <string name="update_dialog_title">發現新版本 v%1$s</string>
-    <string name="update_dialog_default_notes">已發佈新的簽章版本，透過瀏覽器前往 GitHub Releases 下載安裝將保留所有本機跑步紀錄。</string>
-    <string name="update_dialog_sha256_label">官方 SHA-256：%1$s</string>
-    <string name="update_dialog_confirm">前往 GitHub 下載</string>
+    <string name="update_dialog_title">發現新版本（Build %1$d）</string>
+    <string name="update_dialog_default_notes">Google Play 已提供新的 PureRun 版本，透過應用程式內柔性更新下載將完整保留所有本機跑步紀錄。</string>
+    <string name="update_dialog_confirm">透過 Google Play 更新</string>
     <string name="update_dialog_later">稍後再說</string>
-    <string name="update_status_checking">正在檢查 GitHub Releases 最新版本…</string>
+    <string name="update_ready_dialog_title">新版本已下載完成</string>
+    <string name="update_ready_dialog_message">Google Play 已在背景完成下載，點擊下方按鈕即可無縫重新啟動並套用更新。</string>
+    <string name="update_ready_dialog_confirm">立即重新啟動安裝</string>
+    <string name="update_status_checking">正在透過 Google Play 檢查更新…</string>
     <string name="update_status_up_to_date">目前已是最新版本</string>
-    <string name="update_status_available">發現新版本 v%1$s</string>
-    <string name="update_status_failed">無法取得更新資訊，請稍後再試</string>
+    <string name="update_status_available">Google Play 有新版本可用（Build %1$d）</string>
+    <string name="update_status_downloading">正在透過 Google Play 背景下載更新…</string>
+    <string name="update_status_downloaded">新版本已下載完成，點擊檢查更新即可套用</string>
+    <string name="update_status_installing">正在套用 Google Play 更新…</string>
+    <string name="update_status_outside_play">此安裝來源非 Google Play，請透過 Google Play 內部測試取得自動更新</string>
+    <string name="update_status_failed">無法透過 Google Play 檢查更新，請稍後再試</string>
 </resources>

@@ -1,26 +1,34 @@
 package com.dwyanelin.run
 
+import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dwyanelin.run.core.data.updater.PlayUpdateFlowLauncher
 import com.dwyanelin.run.core.designsystem.theme.PureRunTheme
 import com.dwyanelin.run.navigation.PureRunNavHost
+import com.dwyanelin.run.updater.AppUpdateUiState
 import com.dwyanelin.run.updater.AppUpdateViewModel
-import com.dwyanelin.run.updater.ReleaseBrowserLauncher
 import com.dwyanelin.run.updater.UpdateCheckStatus
 import com.dwyanelin.run.updater.UpdatePromptDialog
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 public class MainActivity : ComponentActivity() {
+    @Inject
+    internal lateinit var playUpdateFlowLauncher: PlayUpdateFlowLauncher
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -29,46 +37,73 @@ public class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             PureRunTheme {
-                val context = LocalContext.current
-                val updateViewModel: AppUpdateViewModel = hiltViewModel()
-                val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
-
-                LaunchedEffect(updateState.pendingReleasePageUrl) {
-                    val releaseUrl = updateState.pendingReleasePageUrl
-                    if (releaseUrl != null) {
-                        updateViewModel.onReleasePageLaunched()
-                        ReleaseBrowserLauncher.openReleasePage(context, releaseUrl)
-                    }
-                }
-
-                val statusText = when (updateState.checkStatus) {
-                    UpdateCheckStatus.IDLE -> null
-                    UpdateCheckStatus.CHECKING -> stringResource(R.string.update_status_checking)
-                    UpdateCheckStatus.UP_TO_DATE ->
-                        stringResource(R.string.update_status_up_to_date)
-
-                    UpdateCheckStatus.AVAILABLE ->
-                        updateState.availableUpdate?.let {
-                            stringResource(R.string.update_status_available, it.version.name)
-                        }
-
-                    UpdateCheckStatus.FAILED -> stringResource(R.string.update_status_failed)
-                }
-
-                PureRunNavHost(
-                    updateStatusText = statusText,
-                    isCheckingUpdate = updateState.checkStatus == UpdateCheckStatus.CHECKING,
-                    onCheckUpdateClicked = { updateViewModel.checkForUpdate(force = true) }
-                )
-
-                if (updateState.showDialog) {
-                    UpdatePromptDialog(
-                        state = updateState,
-                        onOpenReleasePage = updateViewModel::onOpenReleasePage,
-                        onDismiss = updateViewModel::onDismissDialog
-                    )
-                }
+                PureRunAppShell(playUpdateFlowLauncher = playUpdateFlowLauncher)
             }
         }
     }
+}
+
+@Composable
+private fun PureRunAppShell(
+    playUpdateFlowLauncher: PlayUpdateFlowLauncher,
+    updateViewModel: AppUpdateViewModel = hiltViewModel()
+) {
+    val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+
+    val playUpdateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        updateViewModel.onUpdateFlowResult(
+            accepted = result.resultCode == Activity.RESULT_OK
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        updateViewModel.checkForUpdate(userInitiated = false)
+    }
+
+    LaunchedEffect(updateState.pendingStartUpdateFlow) {
+        if (updateState.pendingStartUpdateFlow) {
+            val launched = playUpdateFlowLauncher.launchFlexibleUpdate(playUpdateLauncher)
+            updateViewModel.onUpdateFlowLaunchAttempted(launched)
+        }
+    }
+
+    PureRunNavHost(
+        updateStatusText = updateStatusLabel(updateState),
+        isCheckingUpdate = isUpdateBusy(updateState.checkStatus),
+        onCheckUpdateClicked = { updateViewModel.checkForUpdate(userInitiated = true) }
+    )
+
+    if (updateState.showAvailableDialog || updateState.showInstallReadyDialog) {
+        UpdatePromptDialog(
+            state = updateState,
+            onStartUpdate = updateViewModel::onStartUpdateFlow,
+            onCompleteUpdate = updateViewModel::onCompleteUpdate,
+            onDismiss = updateViewModel::onDismissDialog
+        )
+    }
+}
+
+private fun isUpdateBusy(status: UpdateCheckStatus): Boolean =
+    status == UpdateCheckStatus.CHECKING ||
+        status == UpdateCheckStatus.DOWNLOADING ||
+        status == UpdateCheckStatus.INSTALLING
+
+@Composable
+private fun updateStatusLabel(state: AppUpdateUiState): String? = when (state.checkStatus) {
+    UpdateCheckStatus.IDLE -> null
+    UpdateCheckStatus.CHECKING -> stringResource(R.string.update_status_checking)
+    UpdateCheckStatus.UP_TO_DATE -> stringResource(R.string.update_status_up_to_date)
+    UpdateCheckStatus.AVAILABLE -> state.availableVersionCode?.let {
+        stringResource(R.string.update_status_available, it)
+    }
+
+    UpdateCheckStatus.DOWNLOADING -> stringResource(R.string.update_status_downloading)
+    UpdateCheckStatus.DOWNLOADED -> stringResource(R.string.update_status_downloaded)
+    UpdateCheckStatus.INSTALLING -> stringResource(R.string.update_status_installing)
+    UpdateCheckStatus.UNAVAILABLE_OUTSIDE_PLAY ->
+        stringResource(R.string.update_status_outside_play)
+
+    UpdateCheckStatus.FAILED -> stringResource(R.string.update_status_failed)
 }
