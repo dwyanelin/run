@@ -14,5 +14,5 @@
     <string name="settings_section_about">應用程式與更新</string>
     <string name="settings_version_label">目前版本</string>
     <string name="settings_check_update">檢查更新</string>
-    <string name="settings_update_status_idle">從公開 GitHub Releases 檢查簽章版本</string>
+    <string name="settings_update_status_idle">透過 Google Play 自動更新並檢查新版本</string>
 </resources>

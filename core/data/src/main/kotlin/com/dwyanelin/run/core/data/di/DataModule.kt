@@ -14,9 +14,10 @@ import com.dwyanelin.run.core.data.location.ForegroundServiceBridge
 import com.dwyanelin.run.core.data.location.FusedLocationStream
 import com.dwyanelin.run.core.data.location.RunSessionCoordinator
 import com.dwyanelin.run.core.data.preferences.DataStoreDetectionConfigRepository
-import com.dwyanelin.run.core.data.updater.GitHubAppUpdateRepository
-import com.dwyanelin.run.core.data.updater.HttpsUrlConnectionClient
-import com.dwyanelin.run.core.data.updater.UpdateHttpClient
+import com.dwyanelin.run.core.data.updater.GooglePlayAppUpdateClient
+import com.dwyanelin.run.core.data.updater.PlayAppUpdateClient
+import com.dwyanelin.run.core.data.updater.PlayAppUpdateRepository
+import com.dwyanelin.run.core.data.updater.PlayUpdateFlowLauncher
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.AppUpdateRepository
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
@@ -24,6 +25,8 @@ import com.dwyanelin.run.core.domain.port.LocationStream
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -61,13 +64,15 @@ public abstract class DataBindsModule {
 
     @Binds
     @Singleton
-    public abstract fun bindUpdateHttpClient(impl: HttpsUrlConnectionClient): UpdateHttpClient
+    public abstract fun bindPlayUpdateClient(impl: GooglePlayAppUpdateClient): PlayAppUpdateClient
 
     @Binds
     @Singleton
-    public abstract fun bindAppUpdateRepository(
-        impl: GitHubAppUpdateRepository
-    ): AppUpdateRepository
+    public abstract fun bindAppUpdateRepository(impl: PlayAppUpdateRepository): AppUpdateRepository
+
+    @Binds
+    @Singleton
+    public abstract fun bindPlayFlowLauncher(impl: PlayAppUpdateRepository): PlayUpdateFlowLauncher
 }
 
 @Module
@@ -100,4 +105,9 @@ public object DataProvidesModule {
     public fun provideFusedLocationClient(
         @ApplicationContext context: Context
     ): FusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(context)
+
+    @Provides
+    @Singleton
+    public fun provideAppUpdateManager(@ApplicationContext context: Context): AppUpdateManager =
+        AppUpdateManagerFactory.create(context)
 }

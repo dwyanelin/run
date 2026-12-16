@@ -28,7 +28,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
 :feature:history      -> History list & summary detail + UDF ViewModel
 :feature:settings     -> Minimal detection threshold settings + UDF ViewModel
 :core:designsystem    -> Material 3 Dark theme tokens, typography, shared UI components
-:core:data            -> Adapters (Room, Foreground Location Service, DataStore, GitHub Updater)
+:core:data            -> Adapters (Room, Foreground Location Service, DataStore, Play In-App Updates)
 :core:domain          -> Pure Kotlin JVM module (ZERO Android/framework dependencies)
 ```
 
@@ -82,7 +82,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
   3. `:core:domain` 100% line & branch coverage gate + all module tests
   4. Release build verification
 - **CD on Merge to `main`**:
-  - Builds signed Release APK, generates SHA-256 `checksums.txt`, and publishes a GitHub Release automatically.
+  - Builds signed Release AAB (`bundleRelease`) with R8 obfuscation (`mapping.txt`), uploads automatically to Google Play **Internal Testing** track via Play Developer API, and archives the signed AAB + SHA-256 `checksums.txt` on GitHub Releases.
 
 ## 6. Security & Privacy Hard Rules (Public Repository)
 - This repository is **PUBLIC**. **NEVER** commit:
@@ -91,5 +91,5 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
   - Personal tokens, credentials, or personal GPS logs
 - Store secrets strictly in gitignored `local.properties` (local) and GitHub Actions Secrets (CI).
 - Restrict the Google Maps API Key by Android package name and signing certificate SHA-1.
-- Release CD publishes signed APKs alongside SHA-256 `checksums.txt`; the in-app update checker MUST validate release metadata & `checksums.txt` over HTTPS and hand off downloads to the official GitHub Releases page in the system browser (never declaring `REQUEST_INSTALL_PACKAGES` or self-installing APKs, avoiding Play Protect dropper heuristics).
+- Distribution and in-app updates MUST go strictly through **Google Play** (Internal Testing track + official Google Play In-App Updates API). NEVER declare `REQUEST_INSTALL_PACKAGES` or build custom APK self-installers.
 - Zero third-party analytics, crash-reporting SDKs, or cloud telemetry.
