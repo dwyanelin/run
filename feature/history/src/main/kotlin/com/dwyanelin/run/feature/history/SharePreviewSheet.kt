@@ -74,7 +74,7 @@ internal fun SharePreviewBottomSheet(
     config: ShareCardConfig,
     dateTimeText: String,
     runningSegmentCount: Int,
-    mapSnapshot: Bitmap?,
+    mapSnapshot: MapSnapshotData?,
     isExporting: Boolean,
     onSelectAspectRatio: (ShareCardAspectRatio) -> Unit,
     onSelectStyle: (ShareCardStyle) -> Unit,

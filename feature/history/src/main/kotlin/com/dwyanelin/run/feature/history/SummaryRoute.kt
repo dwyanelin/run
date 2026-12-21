@@ -1,6 +1,5 @@
 package com.dwyanelin.run.feature.history
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,9 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,7 +94,8 @@ public fun SummaryRoute(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var googleMapRef by remember { mutableStateOf<GmsGoogleMap?>(null) }
-    var mapSnapshot by remember { mutableStateOf<Bitmap?>(null) }
+    var mapViewSize by remember { mutableStateOf(IntSize.Zero) }
+    var mapSnapshot by remember { mutableStateOf<MapSnapshotData?>(null) }
     var isExporting by remember { mutableStateOf(false) }
 
     val chooserTitle = stringResource(R.string.share_chooser_title)
@@ -107,12 +109,20 @@ public fun SummaryRoute(
         }
     }
 
-    val openShareSheetWithSnapshot = {
-        googleMapRef?.snapshot { captured ->
-            if (captured != null) {
-                mapSnapshot = captured
-            }
+    val captureSnapshot = {
+        val map = googleMapRef
+        if (map != null) {
+            captureMapSnapshotWithRouteBounds(
+                googleMap = map,
+                allPoints = state.allPoints,
+                mapViewSize = mapViewSize,
+                onCaptured = { captured -> mapSnapshot = captured }
+            )
         }
+    }
+
+    val openShareSheetWithSnapshot = {
+        captureSnapshot()
         viewModel.onOpenShareSheet()
     }
 
@@ -127,6 +137,7 @@ public fun SummaryRoute(
         onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
         onConfirmDelete = viewModel::onConfirmDelete,
         onMapReady = { map -> googleMapRef = map },
+        onMapSizeChanged = { size -> mapViewSize = size },
         modifier = modifier
     )
 
@@ -142,11 +153,7 @@ public fun SummaryRoute(
             onSelectAspectRatio = viewModel::onSelectShareAspectRatio,
             onSelectStyle = { style ->
                 if (style == ShareCardStyle.DARK_MAP && mapSnapshot == null) {
-                    googleMapRef?.snapshot { captured ->
-                        if (captured != null) {
-                            mapSnapshot = captured
-                        }
-                    }
+                    captureSnapshot()
                 }
                 viewModel.onSelectShareStyle(style)
             },
@@ -199,7 +206,8 @@ public fun SummaryScreen(
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    onMapReady: (GmsGoogleMap) -> Unit = {}
+    onMapReady: (GmsGoogleMap) -> Unit = {},
+    onMapSizeChanged: (IntSize) -> Unit = {}
 ) {
     if (state.showDeleteConfirmation) {
         DeleteWorkoutConfirmationDialog(
@@ -290,6 +298,7 @@ public fun SummaryScreen(
                 SummaryBody(
                     state = state,
                     onMapReady = onMapReady,
+                    onMapSizeChanged = onMapSizeChanged,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -303,6 +312,7 @@ public fun SummaryScreen(
 private fun SummaryBody(
     state: SummaryUiState,
     onMapReady: (GmsGoogleMap) -> Unit,
+    onMapSizeChanged: (IntSize) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val rows = state.segments.map { seg ->
@@ -332,7 +342,8 @@ private fun SummaryBody(
             SummaryRouteMapCard(
                 polylines = state.polylines,
                 allPoints = state.allPoints,
-                onMapReady = onMapReady
+                onMapReady = onMapReady,
+                onMapSizeChanged = onMapSizeChanged
             )
         }
         item(key = "summary_kpis") {
@@ -357,7 +368,8 @@ private fun SummaryBody(
 private fun SummaryRouteMapCard(
     polylines: List<SummaryPolylineUiModel>,
     allPoints: List<SummaryCoordinate>,
-    onMapReady: (GmsGoogleMap) -> Unit
+    onMapReady: (GmsGoogleMap) -> Unit,
+    onMapSizeChanged: (IntSize) -> Unit
 ) {
     val initialCenter = allPoints.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
         ?: DefaultSummaryLatLng
@@ -405,6 +417,7 @@ private fun SummaryRouteMapCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(260.dp)
+            .onSizeChanged(onMapSizeChanged)
             .clip(RoundedCornerShape(22.dp))
             .background(PureRunSurface),
         contentAlignment = Alignment.Center
@@ -542,4 +555,63 @@ private fun SummaryKpiTile(label: String, value: String, modifier: Modifier = Mo
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+private fun captureMapSnapshotWithRouteBounds(
+    googleMap: GmsGoogleMap,
+    allPoints: List<SummaryCoordinate>,
+    mapViewSize: IntSize,
+    onCaptured: (MapSnapshotData) -> Unit
+) {
+    googleMap.snapshot { captured ->
+        if (captured != null) {
+            val bounds = projectRouteBoundsToSnapshotPx(
+                googleMap = googleMap,
+                allPoints = allPoints,
+                mapViewSize = mapViewSize,
+                snapshotWidth = captured.width,
+                snapshotHeight = captured.height
+            )
+            onCaptured(MapSnapshotData(bitmap = captured, routeBoundsPx = bounds))
+        }
+    }
+}
+
+private fun projectRouteBoundsToSnapshotPx(
+    googleMap: GmsGoogleMap,
+    allPoints: List<SummaryCoordinate>,
+    mapViewSize: IntSize,
+    snapshotWidth: Int,
+    snapshotHeight: Int
+): FloatRect? {
+    if (allPoints.size < 2) {
+        return null
+    }
+    return runCatching {
+        val projection = googleMap.projection
+        val scaleX = if (mapViewSize.width > 0) {
+            snapshotWidth.toFloat() / mapViewSize.width.toFloat()
+        } else {
+            1f
+        }
+        val scaleY = if (mapViewSize.height > 0) {
+            snapshotHeight.toFloat() / mapViewSize.height.toFloat()
+        } else {
+            1f
+        }
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        for (coord in allPoints) {
+            val pt = projection.toScreenLocation(LatLng(coord.latitude, coord.longitude))
+            val x = pt.x * scaleX
+            val y = pt.y * scaleY
+            if (x < minX) minX = x
+            if (x > maxX) maxX = x
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+        }
+        FloatRect(left = minX, top = minY, right = maxX, bottom = maxY)
+    }.getOrNull()
 }
