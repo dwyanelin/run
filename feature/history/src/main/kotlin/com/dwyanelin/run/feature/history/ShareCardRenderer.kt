@@ -73,7 +73,6 @@ internal object ShareCardRenderer {
     private const val ROUTE_HEIGHT_POST_MEDIUM = 530f
     private const val ROUTE_HEIGHT_POST_SPACIOUS = 600f
     private const val ROUTE_HEIGHT_STORY = 660f
-    private const val MAX_VERTICAL_CROP_RATIO = 1.15f
     private const val EDGE_FADE_WIDTH_RATIO = 0.14f
     private const val COLOR_SURFACE_TRANSPARENT = 0x00161B22
     private const val HEADER_GAP = 42f
@@ -102,7 +101,7 @@ internal object ShareCardRenderer {
         content: ShareCardContent,
         dateTimeText: String,
         labels: ShareCardLabels,
-        mapSnapshot: Bitmap?
+        mapSnapshot: MapSnapshotData?
     ): Bitmap {
         val height = when (content.aspectRatio) {
             ShareCardAspectRatio.POST_4_5 -> POST_HEIGHT_PX
@@ -215,7 +214,7 @@ internal object ShareCardRenderer {
         canvas: Canvas,
         rect: RectF,
         content: ShareCardContent,
-        mapSnapshot: Bitmap?,
+        mapSnapshot: MapSnapshotData?,
         isTransparent: Boolean
     ) {
         if (content.style == ShareCardStyle.DARK_MAP && mapSnapshot != null) {
@@ -255,23 +254,43 @@ internal object ShareCardRenderer {
         }
     }
 
-    private fun drawMapSnapshotFrame(canvas: Canvas, destRect: RectF, snapshot: Bitmap) {
+    private fun drawMapSnapshotFrame(
+        canvas: Canvas,
+        destRect: RectF,
+        snapshotData: MapSnapshotData
+    ) {
+        val snapshot = snapshotData.bitmap
         val clipPath = Path().apply {
             addRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, Path.Direction.CW)
         }
         canvas.withClip(clipPath) {
             drawRect(destRect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE })
-            val srcAspect = snapshot.width.toFloat() / snapshot.height.toFloat()
-            val destAspect = destRect.width() / destRect.height()
-
-            if (destAspect > srcAspect * MAX_VERTICAL_CROP_RATIO) {
-                // Keep full vertical height so tall routes are never clipped near top/bottom edges.
-                val fittedWidth = destRect.height() * srcAspect
-                val left = destRect.centerX() - fittedWidth / HALF_DIVISOR
-                val fittedRect = RectF(left, destRect.top, left + fittedWidth, destRect.bottom)
-                drawBitmap(snapshot, null, fittedRect, Paint(Paint.FILTER_BITMAP_FLAG))
-                drawHorizontalEdgeFades(this, fittedRect)
+            val alignedRect = snapshotData.routeBoundsPx?.let { bounds ->
+                MapSnapshotTransform.computeAlignedBitmapRect(
+                    bitmapWidth = snapshot.width,
+                    bitmapHeight = snapshot.height,
+                    routeBoundsPx = bounds,
+                    destRect = FloatRect(
+                        left = destRect.left,
+                        top = destRect.top,
+                        right = destRect.right,
+                        bottom = destRect.bottom
+                    ),
+                    innerPadding = ROUTE_INNER_PADDING
+                )
+            }
+            if (alignedRect != null) {
+                val targetRect = RectF(
+                    alignedRect.left,
+                    alignedRect.top,
+                    alignedRect.right,
+                    alignedRect.bottom
+                )
+                drawBitmap(snapshot, null, targetRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                drawInsetEdgeFades(this, targetRect, destRect)
             } else {
+                val srcAspect = snapshot.width.toFloat() / snapshot.height.toFloat()
+                val destAspect = destRect.width() / destRect.height()
                 val srcRect = if (srcAspect > destAspect) {
                     val cropWidth = (snapshot.height * destAspect).toInt()
                     val left = (snapshot.width - cropWidth) / 2
@@ -306,44 +325,40 @@ internal object ShareCardRenderer {
         canvas.drawRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, borderPaint)
     }
 
-    private fun drawHorizontalEdgeFades(canvas: Canvas, fittedRect: RectF) {
-        val fadeWidth = fittedRect.width() * EDGE_FADE_WIDTH_RATIO
-        val leftFade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                fittedRect.left,
-                0f,
-                fittedRect.left + fadeWidth,
-                0f,
-                COLOR_SURFACE,
-                COLOR_SURFACE_TRANSPARENT,
-                Shader.TileMode.CLAMP
-            )
+    private fun drawInsetEdgeFades(canvas: Canvas, drawnRect: RectF, destRect: RectF) {
+        val fadeX = drawnRect.width() * EDGE_FADE_WIDTH_RATIO
+        val fadeY = drawnRect.height() * EDGE_FADE_WIDTH_RATIO
+        fun drawFade(rect: RectF, x0: Float, y0: Float, x1: Float, y1: Float) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    x0,
+                    y0,
+                    x1,
+                    y1,
+                    COLOR_SURFACE,
+                    COLOR_SURFACE_TRANSPARENT,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(rect, paint)
         }
-        val rightFade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                fittedRect.right - fadeWidth,
-                0f,
-                fittedRect.right,
-                0f,
-                COLOR_SURFACE_TRANSPARENT,
-                COLOR_SURFACE,
-                Shader.TileMode.CLAMP
-            )
+        if (drawnRect.left > destRect.left) {
+            val r = RectF(drawnRect.left, drawnRect.top, drawnRect.left + fadeX, drawnRect.bottom)
+            drawFade(r, r.left, 0f, r.right, 0f)
         }
-        canvas.drawRect(
-            fittedRect.left,
-            fittedRect.top,
-            fittedRect.left + fadeWidth,
-            fittedRect.bottom,
-            leftFade
-        )
-        canvas.drawRect(
-            fittedRect.right - fadeWidth,
-            fittedRect.top,
-            fittedRect.right,
-            fittedRect.bottom,
-            rightFade
-        )
+        if (drawnRect.right < destRect.right) {
+            val r = RectF(drawnRect.right - fadeX, drawnRect.top, drawnRect.right, drawnRect.bottom)
+            drawFade(r, r.right, 0f, r.left, 0f)
+        }
+        if (drawnRect.top > destRect.top) {
+            val r = RectF(drawnRect.left, drawnRect.top, drawnRect.right, drawnRect.top + fadeY)
+            drawFade(r, 0f, r.top, 0f, r.bottom)
+        }
+        if (drawnRect.bottom < destRect.bottom) {
+            val r =
+                RectF(drawnRect.left, drawnRect.bottom - fadeY, drawnRect.right, drawnRect.bottom)
+            drawFade(r, 0f, r.bottom, 0f, r.top)
+        }
     }
 
     private fun drawNormalizedPolylines(
