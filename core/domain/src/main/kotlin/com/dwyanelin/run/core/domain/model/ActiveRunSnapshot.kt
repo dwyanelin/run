@@ -12,8 +12,26 @@ public class LiveRunMetrics(
     public val primaryRunningPace: Pace?,
     public val instantRollingPace: Pace?,
     public val totalDistance: Distance,
-    public val totalElapsedMillis: Long
+    public val totalElapsedMillis: Long,
+    public val totalSteps: Int?
 ) {
+    public constructor(
+        currentMode: SegmentType,
+        currentSegmentLabelNumber: Int,
+        primaryRunningPace: Pace?,
+        instantRollingPace: Pace?,
+        totalDistance: Distance,
+        totalElapsedMillis: Long
+    ) : this(
+        currentMode = currentMode,
+        currentSegmentLabelNumber = currentSegmentLabelNumber,
+        primaryRunningPace = primaryRunningPace,
+        instantRollingPace = instantRollingPace,
+        totalDistance = totalDistance,
+        totalElapsedMillis = totalElapsedMillis,
+        totalSteps = null
+    )
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is LiveRunMetrics) return false
@@ -22,7 +40,8 @@ public class LiveRunMetrics(
             primaryRunningPace == other.primaryRunningPace &&
             instantRollingPace == other.instantRollingPace &&
             totalDistance == other.totalDistance &&
-            totalElapsedMillis == other.totalElapsedMillis
+            totalElapsedMillis == other.totalElapsedMillis &&
+            totalSteps == other.totalSteps
     }
 
     override fun hashCode(): Int {
@@ -32,6 +51,7 @@ public class LiveRunMetrics(
         result = HASH_MULTIPLIER * result + (instantRollingPace?.hashCode() ?: 0)
         result = HASH_MULTIPLIER * result + totalDistance.hashCode()
         result = HASH_MULTIPLIER * result + totalElapsedMillis.hashCode()
+        result = HASH_MULTIPLIER * result + (totalSteps?.hashCode() ?: 0)
         return result
     }
 

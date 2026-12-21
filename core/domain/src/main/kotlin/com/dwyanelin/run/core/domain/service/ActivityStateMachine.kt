@@ -5,6 +5,7 @@ import com.dwyanelin.run.core.domain.model.Distance
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.LiveRunMetrics
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.StepDelta
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.Clock
@@ -19,8 +20,10 @@ public class ActivityStateMachine(
     initialConfig: DetectionConfig
 ) {
     private val recentAcceptedPoints: MutableList<GeoPoint> = mutableListOf()
+    private val recentStepDeltas: MutableList<StepDelta> = mutableListOf()
     private var session: WorkoutSession? = null
     private var pendingTransitionStartMillis: Long? = null
+    private var lastManualSplitMillis: Long? = null
 
     public var config: DetectionConfig = initialConfig
         private set
@@ -35,7 +38,9 @@ public class ActivityStateMachine(
     public fun startSession(): WorkoutSession {
         val now = clock.currentTimeMillis()
         recentAcceptedPoints.clear()
+        recentStepDeltas.clear()
         clearPendingTransition()
+        lastManualSplitMillis = null
 
         val initialSegment = WorkoutSegment(
             id = idGenerator.nextId(),
@@ -45,7 +50,8 @@ public class ActivityStateMachine(
             startTimeMillis = now,
             endTimeMillis = null,
             points = emptyList(),
-            distance = Distance.ZERO
+            distance = Distance.ZERO,
+            stepCount = 0
         )
         val created = WorkoutSession(
             id = idGenerator.nextId(),
@@ -62,6 +68,8 @@ public class ActivityStateMachine(
         session = persistedSession
         clearPendingTransition()
         recentAcceptedPoints.clear()
+        recentStepDeltas.clear()
+        lastManualSplitMillis = null
 
         val allPoints = mutableListOf<GeoPoint>()
         for (segment in persistedSession.segments) {
@@ -87,6 +95,69 @@ public class ActivityStateMachine(
         } else {
             processAcceptedSample(active, sample)
         }
+    }
+
+    public fun onStepDelta(delta: StepDelta): WorkoutSession? {
+        val active = session ?: return null
+        return if (!active.isActive || delta.deltaSteps == 0) {
+            active
+        } else {
+            appendRecentStepDelta(delta)
+            val updatedCurrent = active.currentSegment.addSteps(delta.deltaSteps)
+            replaceCurrentSegment(active, updatedCurrent)
+        }
+    }
+
+    public fun manualSplitToNextRunningSegment(): WorkoutSession? {
+        val active = session ?: return null
+        val now = clock.currentTimeMillis()
+        val cooldownAnchor = lastManualSplitMillis ?: active.startTimeMillis
+        return if (!active.isActive || now - cooldownAnchor < MANUAL_SPLIT_COOLDOWN_MILLIS) {
+            active
+        } else {
+            executeManualSplitToRunning(active, now)
+        }
+    }
+
+    private fun executeManualSplitToRunning(active: WorkoutSession, now: Long): WorkoutSession {
+        val current = active.currentSegment
+        val finalizedPrevious = current.finalizeWithPoints(
+            retainedPoints = current.points,
+            finalizedEndTimeMillis = now,
+            finalizedStepCount = current.stepCount
+        )
+        val junctionPoint = current.points.lastOrNull()
+        val nextPoints = if (junctionPoint != null) listOf(junctionPoint) else emptyList()
+        val nextRunningSequence = active.segments.count { it.type == SegmentType.RUNNING } + 1
+
+        val newSegment = WorkoutSegment(
+            id = idGenerator.nextId(),
+            orderIndex = current.orderIndex + 1,
+            type = SegmentType.RUNNING,
+            sequenceNumberForType = nextRunningSequence,
+            startTimeMillis = now,
+            endTimeMillis = null,
+            points = nextPoints,
+            distance = Distance.ZERO,
+            stepCount = 0
+        )
+
+        clearPendingTransition()
+        recentStepDeltas.clear()
+        recentAcceptedPoints.clear()
+        if (junctionPoint != null) {
+            recentAcceptedPoints.add(junctionPoint)
+        }
+        lastManualSplitMillis = now
+
+        val updatedSession = WorkoutSession(
+            id = active.id,
+            startTimeMillis = active.startTimeMillis,
+            endTimeMillis = active.endTimeMillis,
+            segments = active.segments.dropLast(1) + finalizedPrevious + newSegment
+        )
+        session = updatedSession
+        return updatedSession
     }
 
     private fun processAcceptedSample(active: WorkoutSession, sample: GeoPoint): WorkoutSession {
@@ -134,18 +205,23 @@ public class ActivityStateMachine(
         }
     }
 
-    public fun currentLiveMetrics(): LiveRunMetrics? {
+    public fun currentLiveMetrics(): LiveRunMetrics? =
+        currentLiveMetrics(isStepTrackingAvailable = false)
+
+    public fun currentLiveMetrics(isStepTrackingAvailable: Boolean): LiveRunMetrics? {
         val active = session ?: return null
         return paceCalculator.computeLiveMetrics(
             session = active,
             recentPoints = recentAcceptedPoints.toList(),
-            currentTimeMillis = clock.currentTimeMillis()
+            currentTimeMillis = clock.currentTimeMillis(),
+            isStepTrackingAvailable = isStepTrackingAvailable
         )
     }
 
     public fun finishSession(): WorkoutSession? {
         val active = session ?: return null
         clearPendingTransition()
+        recentStepDeltas.clear()
         val finalized = active.finalizeSession(clock.currentTimeMillis())
         session = finalized
         return finalized
@@ -195,9 +271,16 @@ public class ActivityStateMachine(
             boundaryTimeMillis = updatedCurrent.startTimeMillis
         }
 
+        val movedSteps = recentStepDeltas
+            .filter { it.timestampMillis >= transitionStartMillis }
+            .sumOf { it.deltaSteps }
+        val retainedSteps = updatedCurrent.stepCount - movedSteps
+        recentStepDeltas.removeAll { it.timestampMillis < transitionStartMillis }
+
         val finalizedPrevious = updatedCurrent.finalizeWithPoints(
             retainedPoints = retainedPoints,
-            finalizedEndTimeMillis = boundaryTimeMillis
+            finalizedEndTimeMillis = boundaryTimeMillis,
+            finalizedStepCount = retainedSteps
         )
 
         val nextSequenceForType = active.segments.count { it.type == targetType } + 1
@@ -209,7 +292,8 @@ public class ActivityStateMachine(
             startTimeMillis = boundaryTimeMillis,
             endTimeMillis = null,
             points = movedPoints,
-            distance = WorkoutSegment.calculatePolylineDistance(movedPoints)
+            distance = WorkoutSegment.calculatePolylineDistance(movedPoints),
+            stepCount = movedSteps
         )
 
         clearPendingTransition()
@@ -244,11 +328,18 @@ public class ActivityStateMachine(
         recentAcceptedPoints.removeAll { it.timestampMillis < cutoff }
     }
 
+    private fun appendRecentStepDelta(delta: StepDelta) {
+        recentStepDeltas.add(delta)
+        val cutoff = delta.timestampMillis - MAX_RETAINED_WINDOW_MILLIS
+        recentStepDeltas.removeAll { it.timestampMillis < cutoff }
+    }
+
     private fun clearPendingTransition() {
         pendingTransitionStartMillis = null
     }
 
     public companion object {
         public const val MAX_RETAINED_WINDOW_MILLIS: Long = 15_000L
+        public const val MANUAL_SPLIT_COOLDOWN_MILLIS: Long = 2_000L
     }
 }

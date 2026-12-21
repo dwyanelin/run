@@ -38,6 +38,12 @@ public class WorkoutSession(
             segments.filter { it.type == SegmentType.WALKING }.sumOf { it.distance.meters }
         )
 
+    public val totalSteps: Int
+        get() = segments.sumOf { it.stepCount }
+
+    public val totalRunningSteps: Int
+        get() = segments.filter { it.type == SegmentType.RUNNING }.sumOf { it.stepCount }
+
     public fun totalDurationMillis(currentTimeMillis: Long): Long {
         val effectiveEnd = endTimeMillis ?: currentTimeMillis
         return max(0L, effectiveEnd - startTimeMillis)
@@ -57,6 +63,13 @@ public class WorkoutSession(
             durationMillis = totalRunningDurationMillis(currentTimeMillis),
             minDistanceMeters = WorkoutSegment.FINALIZED_MIN_DISTANCE_METERS,
             minDurationMillis = WorkoutSegment.FINALIZED_MIN_DURATION_MILLIS
+        )
+
+    public fun overallRunningCadence(currentTimeMillis: Long): Cadence? =
+        Cadence.fromStepsAndDuration(
+            steps = totalRunningSteps,
+            durationMillis = totalRunningDurationMillis(currentTimeMillis),
+            minDurationMillis = Cadence.DEFAULT_MIN_DURATION_MILLIS
         )
 
     public fun finalizeSession(finalEndTimeMillis: Long): WorkoutSession {
