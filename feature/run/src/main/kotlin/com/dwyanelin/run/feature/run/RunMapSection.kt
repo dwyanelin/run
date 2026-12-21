@@ -1,8 +1,12 @@
 package com.dwyanelin.run.feature.run
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MyLocation
@@ -12,7 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -35,6 +42,7 @@ import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 
 private val DefaultTaipeiCenter = LatLng(25.0330, 121.5654)
+private val TopOverlayBarClearance = 68.dp
 private const val ACTIVE_ZOOM = 17.2f
 private const val IDLE_ZOOM = 15.8f
 private const val CAMERA_ANIM_DURATION_MS = 450
@@ -56,6 +64,7 @@ internal fun RunMapSection(
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(initialLatLng, IDLE_ZOOM)
     }
+    var hasLockedInitialLocation by remember { mutableStateOf(currentLocation != null) }
 
     LaunchedEffect(cameraPositionState.isMoving, cameraPositionState.cameraMoveStartedReason) {
         if (cameraPositionState.isMoving &&
@@ -69,15 +78,28 @@ internal fun RunMapSection(
         if (isAutoFollowingUser && currentLocation != null) {
             val target = LatLng(currentLocation.latitude, currentLocation.longitude)
             val zoom = if (isWorkoutActive) ACTIVE_ZOOM else IDLE_ZOOM
-            runCatching {
-                cameraPositionState.animate(
-                    update = CameraUpdateFactory.newLatLngZoom(target, zoom),
-                    durationMs = CAMERA_ANIM_DURATION_MS
-                )
+            if (!hasLockedInitialLocation) {
+                cameraPositionState.position = CameraPosition.fromLatLngZoom(target, zoom)
+                hasLockedInitialLocation = true
+            } else if (
+                cameraPositionState.position.target != target ||
+                cameraPositionState.position.zoom != zoom
+            ) {
+                runCatching {
+                    cameraPositionState.animate(
+                        update = CameraUpdateFactory.newLatLngZoom(target, zoom),
+                        durationMs = CAMERA_ANIM_DURATION_MS
+                    )
+                }
             }
         }
     }
 
+    val topOverlayPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+        TopOverlayBarClearance
+    val mapContentPadding = remember(topOverlayPadding) {
+        PaddingValues(top = topOverlayPadding)
+    }
     val mapProperties = remember(hasLocationPermission) {
         MapProperties(
             isMyLocationEnabled = hasLocationPermission,
@@ -98,7 +120,8 @@ internal fun RunMapSection(
             modifier = Modifier.fillMaxSize(),
             cameraPositionState = cameraPositionState,
             properties = mapProperties,
-            uiSettings = mapUiSettings
+            uiSettings = mapUiSettings,
+            contentPadding = mapContentPadding
         ) {
             for (segmentLine in polylines) {
                 val strokeColor = when (segmentLine.type) {

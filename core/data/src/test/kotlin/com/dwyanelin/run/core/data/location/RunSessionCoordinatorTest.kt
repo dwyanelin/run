@@ -253,4 +253,30 @@ class RunSessionCoordinatorTest {
 
             coordinator.stopRun()
         }
+
+    @Test
+    fun `prefetches last known location on init when permission is already granted`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val appScope = TestScope(dispatcher)
+        val seedPoint = point(10.0, 2_000L)
+        val locationStream = FakeLocationStream().apply {
+            permissionGranted = true
+            lastKnown = seedPoint
+        }
+        val coordinator = RunSessionCoordinator(
+            locationStream = locationStream,
+            stepStream = FakeStepStream(),
+            workoutRepository = FakeWorkoutRepository(),
+            detectionConfigRepository = FakeConfigRepository(),
+            serviceBridge = FakeServiceBridge(),
+            clock = Clock { 2_000L },
+            idGenerator = IdGenerator { "id-1" },
+            appScope = appScope
+        )
+
+        appScope.runCurrent()
+
+        assertEquals(GpsReadiness.READY, coordinator.snapshot.value.gpsReadiness)
+        assertEquals(seedPoint, coordinator.snapshot.value.latestLocation)
+    }
 }
