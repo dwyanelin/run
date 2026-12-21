@@ -91,6 +91,9 @@ internal fun SharePreviewBottomSheet(
     val stepsLabel = stringResource(R.string.share_card_steps_label)
     val cadenceLabel = stringResource(R.string.share_card_cadence_label)
     val splitChipTemplate = stringResource(R.string.share_card_split_chip)
+    val splitRowTitleTemplate = stringResource(R.string.summary_segment_label_running)
+    val splitRowPaceTemplate = stringResource(R.string.share_card_split_pace)
+    val splitRowDistanceTemplate = stringResource(R.string.share_card_split_distance)
     val splitOverflowTemplate = stringResource(R.string.share_card_split_overflow)
 
     val labels = remember(
@@ -101,6 +104,9 @@ internal fun SharePreviewBottomSheet(
         stepsLabel,
         cadenceLabel,
         splitChipTemplate,
+        splitRowTitleTemplate,
+        splitRowPaceTemplate,
+        splitRowDistanceTemplate,
         splitOverflowTemplate
     ) {
         ShareCardLabels(
@@ -110,8 +116,13 @@ internal fun SharePreviewBottomSheet(
             durationLabel = durationLabel,
             stepsLabel = stepsLabel,
             cadenceLabel = cadenceLabel,
-            splitChipFormatter = { number, pace -> String.format(splitChipTemplate, number, pace) },
-            splitOverflowFormatter = { count -> String.format(splitOverflowTemplate, count) }
+            splits = ShareCardSplitLabels(
+                chipFormatter = { number, pace -> String.format(splitChipTemplate, number, pace) },
+                rowTitleFormatter = { number -> String.format(splitRowTitleTemplate, number) },
+                rowPaceFormatter = { pace -> String.format(splitRowPaceTemplate, pace) },
+                rowDistanceFormatter = { km -> String.format(splitRowDistanceTemplate, km) },
+                overflowFormatter = { count -> String.format(splitOverflowTemplate, count) }
+            )
         )
     }
 

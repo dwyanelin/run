@@ -49,5 +49,7 @@
     <string name="share_card_steps_label">總步數</string>
     <string name="share_card_cadence_label">純跑步頻</string>
     <string name="share_card_split_chip">#%1$d  %2$s</string>
+    <string name="share_card_split_pace">%1$s/km</string>
+    <string name="share_card_split_distance">%1$s km</string>
     <string name="share_card_split_overflow">+%1$d 段</string>
 </resources>
