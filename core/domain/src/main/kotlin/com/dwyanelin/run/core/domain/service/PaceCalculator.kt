@@ -12,6 +12,18 @@ public class PaceCalculator {
         session: WorkoutSession,
         recentPoints: List<GeoPoint>,
         currentTimeMillis: Long
+    ): LiveRunMetrics = computeLiveMetrics(
+        session = session,
+        recentPoints = recentPoints,
+        currentTimeMillis = currentTimeMillis,
+        isStepTrackingAvailable = false
+    )
+
+    public fun computeLiveMetrics(
+        session: WorkoutSession,
+        recentPoints: List<GeoPoint>,
+        currentTimeMillis: Long,
+        isStepTrackingAvailable: Boolean
     ): LiveRunMetrics {
         val currentSegment = session.currentSegment
         val primaryRunningPace = when (currentSegment.type) {
@@ -31,7 +43,8 @@ public class PaceCalculator {
             primaryRunningPace = primaryRunningPace,
             instantRollingPace = instantPace,
             totalDistance = session.totalDistance,
-            totalElapsedMillis = session.totalDurationMillis(currentTimeMillis)
+            totalElapsedMillis = session.totalDurationMillis(currentTimeMillis),
+            totalSteps = if (isStepTrackingAvailable) session.totalSteps else null
         )
     }
 

@@ -51,6 +51,19 @@ class WorkoutAggregateAndModelsTest {
                 Distance.ZERO
             )
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            WorkoutSegment(
+                "s1",
+                0,
+                SegmentType.RUNNING,
+                1,
+                1000L,
+                null,
+                emptyList(),
+                Distance.ZERO,
+                -1
+            )
+        }
 
         assertEquals(Distance.ZERO, WorkoutSegment.calculatePolylineDistance(emptyList()))
         assertEquals(
@@ -71,14 +84,18 @@ class WorkoutAggregateAndModelsTest {
         assertTrue(seg0.isActive)
         assertEquals(0L, seg0.durationMillis(500L))
         assertNull(seg0.averagePace(3_000L))
+        assertThrows(IllegalArgumentException::class.java) { seg0.addSteps(-1) }
 
         val seg1 = seg0
             .appendPoint(pointAt(0.0, 1_000L))
             .appendPoint(pointAt(25.0, 11_000L))
+            .addSteps(30)
+        assertEquals(30, seg1.stepCount)
         assertEquals(Pace(400), seg1.averagePace(11_000L))
 
         val finalized = seg1.finalizeWithPoints(seg1.points, 11_000L)
         assertFalse(finalized.isActive)
+        assertEquals(30, finalized.stepCount)
         assertEquals(10_000L, finalized.durationMillis(99_000L))
         assertEquals(Pace(400), finalized.averagePace(99_000L))
     }
@@ -122,6 +139,10 @@ class WorkoutAggregateAndModelsTest {
             finalized,
             WorkoutSegment("seg-1", 0, SegmentType.RUNNING, 1, 1000L, 11000L, pts, Distance.ZERO)
         )
+        assertNotEquals(
+            finalized,
+            WorkoutSegment("seg-1", 0, SegmentType.RUNNING, 1, 1000L, 11000L, pts, dist, 50)
+        )
         assertFalse(finalized.equals("segment"))
         assertEquals(finalized.hashCode(), finalizedCopy.hashCode())
         assertNotEquals(finalized.hashCode(), segActive.hashCode())
@@ -139,7 +160,8 @@ class WorkoutAggregateAndModelsTest {
             startTimeMillis = 1_000L,
             endTimeMillis = 391_000L,
             points = runPoints,
-            distance = WorkoutSegment.calculatePolylineDistance(runPoints)
+            distance = WorkoutSegment.calculatePolylineDistance(runPoints),
+            stepCount = 1_170
         )
         val walkSeg = WorkoutSegment(
             id = "walk-1",
@@ -149,7 +171,8 @@ class WorkoutAggregateAndModelsTest {
             startTimeMillis = 391_000L,
             endTimeMillis = null,
             points = walkPoints,
-            distance = WorkoutSegment.calculatePolylineDistance(walkPoints)
+            distance = WorkoutSegment.calculatePolylineDistance(walkPoints),
+            stepCount = 500
         )
 
         assertThrows(IllegalArgumentException::class.java) {
@@ -171,6 +194,9 @@ class WorkoutAggregateAndModelsTest {
         assertEquals(1500.0, activeSession.totalDistance.meters, 2.0)
         assertEquals(1000.0, activeSession.totalRunningDistance.meters, 2.0)
         assertEquals(500.0, activeSession.totalWalkingDistance.meters, 2.0)
+        assertEquals(1_670, activeSession.totalSteps)
+        assertEquals(1_170, activeSession.totalRunningSteps)
+        assertEquals(Cadence(180), activeSession.overallRunningCadence(691_000L))
         assertEquals(690_000L, activeSession.totalDurationMillis(691_000L))
         assertEquals(390_000L, activeSession.totalRunningDurationMillis(691_000L))
         assertEquals(300_000L, activeSession.totalWalkingDurationMillis(691_000L))
@@ -198,20 +224,30 @@ class WorkoutAggregateAndModelsTest {
         val d500 = Distance.ofMeters(500.0)
         val p390 = Pace(390)
         val p385 = Pace(385)
-        val m1 = LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 195_000L)
+        val m1 = LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 195_000L, 420)
         val mNulls = LiveRunMetrics(SegmentType.WALKING, 2, null, null, Distance.ZERO, 5_000L)
 
         assertEquals(m1, m1)
-        assertEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 195_000L))
+        assertEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 195_000L, 420))
         assertNotEquals(m1, mNulls)
-        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 2, p390, p385, d500, 195_000L))
-        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, null, p385, d500, 195_000L))
-        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, null, d500, 195_000L))
         assertNotEquals(
             m1,
-            LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, Distance.ZERO, 195_000L)
+            LiveRunMetrics(SegmentType.RUNNING, 2, p390, p385, d500, 195_000L, 420)
         )
-        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 1L))
+        assertNotEquals(
+            m1,
+            LiveRunMetrics(SegmentType.RUNNING, 1, null, p385, d500, 195_000L, 420)
+        )
+        assertNotEquals(
+            m1,
+            LiveRunMetrics(SegmentType.RUNNING, 1, p390, null, d500, 195_000L, 420)
+        )
+        assertNotEquals(
+            m1,
+            LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, Distance.ZERO, 195_000L, 420)
+        )
+        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 1L, 420))
+        assertNotEquals(m1, LiveRunMetrics(SegmentType.RUNNING, 1, p390, p385, d500, 195_000L))
         assertFalse(m1.equals("metrics"))
         assertNotEquals(m1.hashCode(), mNulls.hashCode())
     }

@@ -10,7 +10,8 @@ public class WorkoutSegment(
     public val startTimeMillis: Long,
     public val endTimeMillis: Long?,
     points: List<GeoPoint>,
-    public val distance: Distance
+    public val distance: Distance,
+    public val stepCount: Int = 0
 ) {
     public val points: List<GeoPoint> = points.toList()
 
@@ -22,6 +23,7 @@ public class WorkoutSegment(
         require(endTimeMillis == null || endTimeMillis >= startTimeMillis) {
             "Segment endTimeMillis must be null or >= startTimeMillis."
         }
+        require(stepCount >= 0) { "Segment stepCount must be non-negative." }
     }
 
     public val isActive: Boolean
@@ -55,13 +57,39 @@ public class WorkoutSegment(
             startTimeMillis = startTimeMillis,
             endTimeMillis = endTimeMillis,
             points = points + point,
-            distance = distance + stepDistance
+            distance = distance + stepDistance,
+            stepCount = stepCount
+        )
+    }
+
+    public fun addSteps(deltaSteps: Int): WorkoutSegment {
+        require(deltaSteps >= 0) { "deltaSteps must be non-negative." }
+        return WorkoutSegment(
+            id = id,
+            orderIndex = orderIndex,
+            type = type,
+            sequenceNumberForType = sequenceNumberForType,
+            startTimeMillis = startTimeMillis,
+            endTimeMillis = endTimeMillis,
+            points = points,
+            distance = distance,
+            stepCount = stepCount + deltaSteps
         )
     }
 
     public fun finalizeWithPoints(
         retainedPoints: List<GeoPoint>,
         finalizedEndTimeMillis: Long
+    ): WorkoutSegment = finalizeWithPoints(
+        retainedPoints = retainedPoints,
+        finalizedEndTimeMillis = finalizedEndTimeMillis,
+        finalizedStepCount = stepCount
+    )
+
+    public fun finalizeWithPoints(
+        retainedPoints: List<GeoPoint>,
+        finalizedEndTimeMillis: Long,
+        finalizedStepCount: Int
     ): WorkoutSegment = WorkoutSegment(
         id = id,
         orderIndex = orderIndex,
@@ -70,7 +98,8 @@ public class WorkoutSegment(
         startTimeMillis = startTimeMillis,
         endTimeMillis = max(startTimeMillis, finalizedEndTimeMillis),
         points = retainedPoints,
-        distance = calculatePolylineDistance(retainedPoints)
+        distance = calculatePolylineDistance(retainedPoints),
+        stepCount = finalizedStepCount
     )
 
     override fun equals(other: Any?): Boolean {
@@ -83,7 +112,8 @@ public class WorkoutSegment(
             startTimeMillis == other.startTimeMillis &&
             endTimeMillis == other.endTimeMillis &&
             points == other.points &&
-            distance == other.distance
+            distance == other.distance &&
+            stepCount == other.stepCount
     }
 
     override fun hashCode(): Int {
@@ -95,6 +125,7 @@ public class WorkoutSegment(
         result = HASH_MULTIPLIER * result + (endTimeMillis?.hashCode() ?: 0)
         result = HASH_MULTIPLIER * result + points.hashCode()
         result = HASH_MULTIPLIER * result + distance.hashCode()
+        result = HASH_MULTIPLIER * result + stepCount
         return result
     }
 
