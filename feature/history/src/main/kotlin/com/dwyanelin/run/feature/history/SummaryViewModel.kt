@@ -70,15 +70,11 @@ public class SummaryViewModel @Inject constructor(
 
     public fun onSelectShareStyle(style: ShareCardStyle) {
         val current = mutableUiState.value.shareConfig
-        val nextShowSplits = when (style) {
-            ShareCardStyle.TRANSPARENT_STICKER -> false
-            else -> current.showRunningSplits
-        }
         updateShareConfig(
             ShareCardConfig(
                 aspectRatio = current.aspectRatio,
                 style = style,
-                showRunningSplits = nextShowSplits
+                showRunningSplits = current.showRunningSplits
             )
         )
     }

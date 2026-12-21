@@ -56,6 +56,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.GpsReadiness
 import com.dwyanelin.run.core.domain.model.SegmentType
 
@@ -66,7 +67,8 @@ internal fun RunTopOverlayBar(
     totalStepsDisplay: String?,
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStepPillClicked: () -> Unit = {}
 ) {
     val (gpsDotColor, gpsTextRes) = when (gpsReadiness) {
         GpsReadiness.READY -> PureRunRunningAccent to R.string.run_gps_ready
@@ -134,8 +136,18 @@ internal fun RunTopOverlayBar(
                     }
                 }
             }
-        } else if (totalStepsDisplay != null) {
+        } else {
+            val isStepsAvailable = totalStepsDisplay != null
+            val stepValue = totalStepsDisplay ?: Cadence.PLACEHOLDER
+            val pillModifier = if (isStepsAvailable) {
+                Modifier
+            } else {
+                Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onStepPillClicked)
+            }
             Surface(
+                modifier = pillModifier,
                 color = PureRunSurface.copy(alpha = 0.90f),
                 shape = CircleShape
             ) {
@@ -146,14 +158,22 @@ internal fun RunTopOverlayBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
                         contentDescription = null,
-                        tint = PureRunRunningAccent,
+                        tint = if (isStepsAvailable) {
+                            PureRunRunningAccent
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = stringResource(R.string.run_steps_pill, totalStepsDisplay),
+                        text = stringResource(R.string.run_steps_pill, stepValue),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isStepsAvailable) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         maxLines = 1
                     )
                 }
