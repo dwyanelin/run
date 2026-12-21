@@ -5,12 +5,14 @@ import com.dwyanelin.run.core.domain.model.ActiveRunSnapshot
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.GpsReadiness
+import com.dwyanelin.run.core.domain.model.StepDelta
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.Clock
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.IdGenerator
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.dwyanelin.run.core.domain.service.ActivityStateMachine
 import com.dwyanelin.run.core.domain.service.GpsFilter
@@ -31,6 +33,7 @@ import kotlinx.coroutines.sync.withLock
 @Singleton
 public class RunSessionCoordinator @Inject constructor(
     private val locationStream: LocationStream,
+    private val stepStream: StepStream,
     private val workoutRepository: WorkoutRepository,
     private val detectionConfigRepository: DetectionConfigRepository,
     private val serviceBridge: ForegroundServiceBridge,
@@ -56,6 +59,7 @@ public class RunSessionCoordinator @Inject constructor(
     override val snapshot: StateFlow<ActiveRunSnapshot> = mutableSnapshot.asStateFlow()
 
     private var locationJob: Job? = null
+    private var stepJob: Job? = null
     private var tickerJob: Job? = null
     private var lastCheckpointMillis: Long = 0L
 
@@ -123,6 +127,22 @@ public class RunSessionCoordinator @Inject constructor(
         }
     }
 
+    override suspend fun manualNextSegment(): Boolean {
+        var checkpointCandidate: WorkoutSession? = null
+        mutex.withLock {
+            val previousCount = stateMachine.currentSession?.segments?.size ?: 0
+            val updated = stateMachine.manualSplitToNextRunningSegment()
+            if (updated != null && updated.segments.size > previousCount) {
+                publishActiveStateLocked(mutableSnapshot.value.latestLocation)
+                lastCheckpointMillis = clock.currentTimeMillis()
+                checkpointCandidate = updated
+            }
+        }
+        val toSave = checkpointCandidate ?: return false
+        workoutRepository.upsertSession(toSave)
+        return true
+    }
+
     override suspend fun stopRun(): String? = mutex.withLock {
         cancelTrackingJobsLocked()
         val current = stateMachine.currentSession
@@ -151,6 +171,11 @@ public class RunSessionCoordinator @Inject constructor(
         locationJob = appScope.launch {
             locationStream.observeLocations().collect { sample ->
                 handleIncomingLocation(sample)
+            }
+        }
+        stepJob = appScope.launch {
+            stepStream.observeStepDeltas().collect { delta ->
+                handleIncomingStepDelta(delta)
             }
         }
         tickerJob = appScope.launch {
@@ -183,9 +208,29 @@ public class RunSessionCoordinator @Inject constructor(
         }
     }
 
+    private suspend fun handleIncomingStepDelta(delta: StepDelta) {
+        var checkpointCandidate: WorkoutSession? = null
+        mutex.withLock {
+            val updated = stateMachine.onStepDelta(delta) ?: return
+            publishActiveStateLocked(latestPoint = mutableSnapshot.value.latestLocation)
+            val now = clock.currentTimeMillis()
+            if (now - lastCheckpointMillis >= CHECKPOINT_INTERVAL_MS) {
+                lastCheckpointMillis = now
+                checkpointCandidate = updated
+            }
+        }
+        checkpointCandidate?.let { sessionToSave ->
+            workoutRepository.upsertSession(sessionToSave)
+        }
+    }
+
     private fun publishActiveStateLocked(latestPoint: GeoPoint?) {
         val activeSession = stateMachine.currentSession
-        val metrics = stateMachine.currentLiveMetrics()
+        val stepTrackingAvailable =
+            stepStream.isStepSensorAvailable() && stepStream.hasStepPermission()
+        val metrics = stateMachine.currentLiveMetrics(
+            isStepTrackingAvailable = stepTrackingAvailable
+        )
         val readiness = when {
             !locationStream.hasLocationPermission() -> GpsReadiness.PERMISSION_REQUIRED
             latestPoint != null -> GpsReadiness.READY
@@ -202,6 +247,8 @@ public class RunSessionCoordinator @Inject constructor(
     private fun cancelTrackingJobsLocked() {
         locationJob?.cancel()
         locationJob = null
+        stepJob?.cancel()
+        stepJob = null
         tickerJob?.cancel()
         tickerJob = null
     }

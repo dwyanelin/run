@@ -32,7 +32,8 @@ internal object WorkoutMapper {
                     sequenceNumberForType = segment.sequenceNumberForType,
                     startTimeMillis = segment.startTimeMillis,
                     endTimeMillis = segment.endTimeMillis,
-                    distanceMeters = segment.distance.meters
+                    distanceMeters = segment.distance.meters,
+                    stepCount = segment.stepCount
                 )
             )
             segment.points.forEachIndexed { index, point ->
@@ -68,7 +69,8 @@ internal object WorkoutMapper {
                     startTimeMillis = seg.startTimeMillis,
                     endTimeMillis = seg.endTimeMillis,
                     points = emptyList(),
-                    distance = Distance.ofMeters(seg.distanceMeters.coerceAtLeast(0.0))
+                    distance = Distance.ofMeters(seg.distanceMeters.coerceAtLeast(0.0)),
+                    stepCount = seg.stepCount.coerceAtLeast(0)
                 )
             }
         return WorkoutSession(
@@ -95,7 +97,8 @@ internal object WorkoutMapper {
                     startTimeMillis = seg.startTimeMillis,
                     endTimeMillis = seg.endTimeMillis,
                     points = domainPoints,
-                    distance = Distance.ofMeters(seg.distanceMeters.coerceAtLeast(0.0))
+                    distance = Distance.ofMeters(seg.distanceMeters.coerceAtLeast(0.0)),
+                    stepCount = seg.stepCount.coerceAtLeast(0)
                 )
             }
         return WorkoutSession(

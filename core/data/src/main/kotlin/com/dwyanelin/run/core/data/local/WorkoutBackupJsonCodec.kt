@@ -25,6 +25,7 @@ internal object WorkoutBackupJsonCodec {
     private const val KEY_TYPE = "type"
     private const val KEY_SEQUENCE_NUMBER = "sequenceNumberForType"
     private const val KEY_DISTANCE_METERS = "distanceMeters"
+    private const val KEY_STEP_COUNT = "stepCount"
     private const val KEY_POINTS = "points"
     private const val KEY_LATITUDE = "latitude"
     private const val KEY_LONGITUDE = "longitude"
@@ -86,6 +87,7 @@ internal object WorkoutBackupJsonCodec {
             put(KEY_START_TIME_MILLIS, segment.startTimeMillis)
             put(KEY_END_TIME_MILLIS, segment.endTimeMillis ?: JSONObject.NULL)
             put(KEY_DISTANCE_METERS, segment.distance.meters)
+            put(KEY_STEP_COUNT, segment.stepCount)
             put(KEY_POINTS, pointsArray)
         }
     }
@@ -129,7 +131,8 @@ internal object WorkoutBackupJsonCodec {
             startTimeMillis = obj.getLong(KEY_START_TIME_MILLIS),
             endTimeMillis = obj.optNullableLong(KEY_END_TIME_MILLIS),
             points = points,
-            distance = Distance.ofMeters(obj.getDouble(KEY_DISTANCE_METERS))
+            distance = Distance.ofMeters(obj.getDouble(KEY_DISTANCE_METERS)),
+            stepCount = obj.optInt(KEY_STEP_COUNT, 0).coerceAtLeast(0)
         )
     }
 

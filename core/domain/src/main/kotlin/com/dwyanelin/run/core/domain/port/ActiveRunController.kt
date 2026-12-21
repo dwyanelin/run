@@ -12,5 +12,7 @@ public interface ActiveRunController {
 
     public suspend fun startRun()
 
+    public suspend fun manualNextSegment(): Boolean
+
     public suspend fun stopRun(): String?
 }

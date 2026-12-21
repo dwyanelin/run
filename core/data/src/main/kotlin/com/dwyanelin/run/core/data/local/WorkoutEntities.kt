@@ -44,7 +44,8 @@ public data class WorkoutSegmentEntity(
     val sequenceNumberForType: Int,
     val startTimeMillis: Long,
     val endTimeMillis: Long?,
-    val distanceMeters: Double
+    val distanceMeters: Double,
+    val stepCount: Int = 0
 )
 
 @Entity(

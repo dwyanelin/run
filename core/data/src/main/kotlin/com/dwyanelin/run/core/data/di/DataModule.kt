@@ -11,6 +11,7 @@ import com.dwyanelin.run.core.data.local.RoomWorkoutBackupRepository
 import com.dwyanelin.run.core.data.local.RoomWorkoutRepository
 import com.dwyanelin.run.core.data.local.WorkoutDao
 import com.dwyanelin.run.core.data.location.AndroidForegroundServiceBridge
+import com.dwyanelin.run.core.data.location.AndroidStepStream
 import com.dwyanelin.run.core.data.location.ForegroundServiceBridge
 import com.dwyanelin.run.core.data.location.FusedLocationStream
 import com.dwyanelin.run.core.data.location.RunSessionCoordinator
@@ -23,6 +24,7 @@ import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.AppUpdateRepository
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -62,6 +64,10 @@ public abstract class DataBindsModule {
 
     @Binds
     @Singleton
+    public abstract fun bindStepStream(impl: AndroidStepStream): StepStream
+
+    @Binds
+    @Singleton
     public abstract fun bindForegroundServiceBridge(
         impl: AndroidForegroundServiceBridge
     ): ForegroundServiceBridge
@@ -95,7 +101,7 @@ public object DataProvidesModule {
             context,
             PureRunDatabase::class.java,
             PureRunDatabase.DATABASE_NAME
-        ).fallbackToDestructiveMigration().build()
+        ).addMigrations(PureRunDatabase.MIGRATION_1_2).build()
 
     @Provides
     public fun provideWorkoutDao(database: PureRunDatabase): WorkoutDao = database.workoutDao()
