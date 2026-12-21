@@ -52,4 +52,11 @@
     <string name="share_card_split_pace">%1$s/km</string>
     <string name="share_card_split_distance">%1$s km</string>
     <string name="share_card_split_overflow">+%1$d 段</string>
+    <string name="summary_export_section_title">匯出軌跡檔案</string>
+    <string name="summary_export_section_hint">支援匯入 Strava、Garmin Connect 等第三方運動平台。</string>
+    <string name="summary_export_gpx">匯出 GPX</string>
+    <string name="summary_export_tcx">匯出 TCX</string>
+    <string name="summary_export_gpx_success">已匯出 GPX 軌跡檔案</string>
+    <string name="summary_export_tcx_success">已匯出 TCX 軌跡檔案</string>
+    <string name="summary_export_failed">匯出軌跡檔案失敗，請稍後再試</string>
 </resources>

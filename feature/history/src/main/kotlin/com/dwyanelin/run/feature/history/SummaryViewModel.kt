@@ -14,6 +14,8 @@ import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.dwyanelin.run.core.domain.service.ShareCardContentBuilder
+import com.dwyanelin.run.core.domain.service.TrackExportFormat
+import com.dwyanelin.run.core.domain.service.WorkoutTrackExporter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +31,7 @@ public class SummaryViewModel @Inject constructor(
 ) : ViewModel() {
     private val sessionId: String = savedStateHandle[ARG_SESSION_ID] ?: ""
     private val shareCardContentBuilder: ShareCardContentBuilder = ShareCardContentBuilder()
+    private val trackExporter: WorkoutTrackExporter = WorkoutTrackExporter()
     private var loadedSession: WorkoutSession? = null
 
     private val mutableUiState = MutableStateFlow(SummaryUiState(isLoading = true))
@@ -100,6 +103,25 @@ public class SummaryViewModel @Inject constructor(
                 shareCardContent = content
             )
         }
+    }
+
+    public fun onExportTrack(format: TrackExportFormat) {
+        val session = loadedSession ?: return
+        val xmlContent = trackExporter.export(session, format)
+        val fileName = trackExporter.suggestedFileName(session, format)
+        mutableUiState.update {
+            it.copy(
+                pendingTrackExport = PendingTrackExport(
+                    format = format,
+                    suggestedFileName = fileName,
+                    xmlContent = xmlContent
+                )
+            )
+        }
+    }
+
+    public fun onTrackExportLaunched() {
+        mutableUiState.update { it.copy(pendingTrackExport = null) }
     }
 
     public fun onRequestDelete() {

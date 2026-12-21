@@ -2,11 +2,16 @@ package com.dwyanelin.run.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dwyanelin.run.core.domain.model.AudioCueConfig
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
+import com.dwyanelin.run.core.domain.model.RunAssistConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupExportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupImportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
+import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
+import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -22,6 +27,8 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 public class SettingsViewModel @Inject constructor(
     private val configRepository: DetectionConfigRepository,
+    private val runAssistConfigRepository: RunAssistConfigRepository,
+    private val audioCueSpeaker: AudioCueSpeaker,
     private val backupRepository: WorkoutBackupRepository
 ) : ViewModel() {
     private data class BackupUiSlice(
@@ -33,13 +40,18 @@ public class SettingsViewModel @Inject constructor(
 
     public val uiState: StateFlow<SettingsUiState> = combine(
         configRepository.observeConfig(),
+        runAssistConfigRepository.observeConfig(),
         backupSlice
-    ) { config, backup ->
-        mapToUiState(config, backup)
+    ) { config, assistConfig, backup ->
+        mapToUiState(config, assistConfig, backup)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = mapToUiState(DetectionConfig.default(), BackupUiSlice())
+        initialValue = mapToUiState(
+            DetectionConfig.default(),
+            RunAssistConfig.default(),
+            BackupUiSlice()
+        )
     )
 
     public fun onIntent(intent: SettingsUiIntent) {
@@ -48,6 +60,51 @@ public class SettingsViewModel @Inject constructor(
             is SettingsUiIntent.OnWalkToRunChanged -> updateWalkToRun(intent.kmh)
             is SettingsUiIntent.OnDebounceSecondsChanged -> updateDebounce(intent.seconds)
             SettingsUiIntent.OnResetToDefault -> resetToDefault()
+            is SettingsUiIntent.OnAutoLapOptionSelected,
+            is SettingsUiIntent.OnAudioCueEnabledChanged,
+            is SettingsUiIntent.OnAudioCueHeadsetOnlyChanged,
+            is SettingsUiIntent.OnAudioCueModeTransitionsChanged,
+            SettingsUiIntent.OnTestAudioCueClicked -> handleAssistIntent(intent)
+
+            else -> handleBackupIntent(intent)
+        }
+    }
+
+    private fun handleAssistIntent(intent: SettingsUiIntent) {
+        val current = uiState.value.audioCueConfig
+        when (intent) {
+            is SettingsUiIntent.OnAutoLapOptionSelected -> updateAutoLapOption(intent.option)
+            is SettingsUiIntent.OnAudioCueEnabledChanged -> updateAudioCueConfig(
+                AudioCueConfig(
+                    enabled = intent.enabled,
+                    headsetOnly = current.headsetOnly,
+                    announceModeTransitions = current.announceModeTransitions
+                )
+            )
+
+            is SettingsUiIntent.OnAudioCueHeadsetOnlyChanged -> updateAudioCueConfig(
+                AudioCueConfig(
+                    enabled = current.enabled,
+                    headsetOnly = intent.headsetOnly,
+                    announceModeTransitions = current.announceModeTransitions
+                )
+            )
+
+            is SettingsUiIntent.OnAudioCueModeTransitionsChanged -> updateAudioCueConfig(
+                AudioCueConfig(
+                    enabled = current.enabled,
+                    headsetOnly = current.headsetOnly,
+                    announceModeTransitions = intent.announce
+                )
+            )
+
+            SettingsUiIntent.OnTestAudioCueClicked -> audioCueSpeaker.speakSample(current)
+            else -> Unit
+        }
+    }
+
+    private fun handleBackupIntent(intent: SettingsUiIntent) {
+        when (intent) {
             SettingsUiIntent.OnExportBackupClicked -> prepareExport()
             SettingsUiIntent.OnExportPickerLaunched -> clearPendingPayload()
             SettingsUiIntent.OnExportPickerCancelled -> resetBackupIfBusy()
@@ -58,6 +115,7 @@ public class SettingsViewModel @Inject constructor(
 
             is SettingsUiIntent.OnImportJsonLoaded -> importBackup(intent.rawJson)
             SettingsUiIntent.OnImportReadFailed -> setBackupFailed()
+            else -> Unit
         }
     }
 
@@ -125,6 +183,30 @@ public class SettingsViewModel @Inject constructor(
     private fun persistConfig(config: DetectionConfig) {
         viewModelScope.launch {
             configRepository.updateConfig(config)
+        }
+    }
+
+    private fun updateAutoLapOption(option: AutoLapOption) {
+        val current = uiState.value
+        viewModelScope.launch {
+            runAssistConfigRepository.updateConfig(
+                RunAssistConfig(
+                    autoLapOption = option,
+                    audioCueConfig = current.audioCueConfig
+                )
+            )
+        }
+    }
+
+    private fun updateAudioCueConfig(updatedAudio: AudioCueConfig) {
+        val current = uiState.value
+        viewModelScope.launch {
+            runAssistConfigRepository.updateConfig(
+                RunAssistConfig(
+                    autoLapOption = current.autoLapOption,
+                    audioCueConfig = updatedAudio
+                )
+            )
         }
     }
 
@@ -212,17 +294,22 @@ public class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun mapToUiState(config: DetectionConfig, backup: BackupUiSlice): SettingsUiState =
-        SettingsUiState(
-            runToWalkThresholdKmh = config.runToWalkThresholdKmh,
-            walkToRunThresholdKmh = config.walkToRunThresholdKmh,
-            runToWalkPacePreview = config.runToWalkPacePreview().formatWithUnit(),
-            walkToRunPacePreview = config.walkToRunPacePreview().formatWithUnit(),
-            debounceSeconds = config.debounceSeconds,
-            isDefault = config == DetectionConfig.default(),
-            backupStatus = backup.status,
-            pendingExportPayload = backup.pendingExportPayload
-        )
+    private fun mapToUiState(
+        config: DetectionConfig,
+        assistConfig: RunAssistConfig,
+        backup: BackupUiSlice
+    ): SettingsUiState = SettingsUiState(
+        runToWalkThresholdKmh = config.runToWalkThresholdKmh,
+        walkToRunThresholdKmh = config.walkToRunThresholdKmh,
+        runToWalkPacePreview = config.runToWalkPacePreview().formatWithUnit(),
+        walkToRunPacePreview = config.walkToRunPacePreview().formatWithUnit(),
+        debounceSeconds = config.debounceSeconds,
+        isDefault = config == DetectionConfig.default(),
+        autoLapOption = assistConfig.autoLapOption,
+        audioCueConfig = assistConfig.audioCueConfig,
+        backupStatus = backup.status,
+        pendingExportPayload = backup.pendingExportPayload
+    )
 
     private fun snapToHalfStep(value: Double): Double =
         (value * HALF_STEP_MULTIPLIER).roundToInt() / HALF_STEP_MULTIPLIER

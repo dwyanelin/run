@@ -1,5 +1,9 @@
 package com.dwyanelin.run.feature.history
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,18 +15,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,6 +67,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardStyle
+import com.dwyanelin.run.core.domain.service.TrackExportFormat
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 import com.google.android.gms.maps.model.CameraPosition
@@ -74,6 +83,7 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -102,6 +112,45 @@ public fun SummaryRoute(
     val savedSuccessMsg = stringResource(R.string.share_saved_gallery_success)
     val savedFailedMsg = stringResource(R.string.share_saved_gallery_failed)
     val shareFailedMsg = stringResource(R.string.share_dispatch_failed)
+    val exportGpxSuccessMsg = stringResource(R.string.summary_export_gpx_success)
+    val exportTcxSuccessMsg = stringResource(R.string.summary_export_tcx_success)
+    val exportTrackFailedMsg = stringResource(R.string.summary_export_failed)
+    var activeTrackExport by remember { mutableStateOf<PendingTrackExport?>(null) }
+
+    val handleTrackUriResult: (Uri?) -> Unit = { uri ->
+        val pending = activeTrackExport
+        activeTrackExport = null
+        if (uri != null && pending != null) {
+            scope.launch {
+                val ok = writeTrackXmlToUri(context, uri, pending.xmlContent)
+                val message = when {
+                    !ok -> exportTrackFailedMsg
+                    pending.format == TrackExportFormat.GPX -> exportGpxSuccessMsg
+                    else -> exportTcxSuccessMsg
+                }
+                snackbarHostState.showSnackbar(message)
+            }
+        }
+    }
+
+    val gpxDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(TrackExportFormat.GPX.mimeType),
+        onResult = handleTrackUriResult
+    )
+    val tcxDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(TrackExportFormat.TCX.mimeType),
+        onResult = handleTrackUriResult
+    )
+
+    LaunchedEffect(state.pendingTrackExport) {
+        val pending = state.pendingTrackExport ?: return@LaunchedEffect
+        activeTrackExport = pending
+        viewModel.onTrackExportLaunched()
+        when (pending.format) {
+            TrackExportFormat.GPX -> gpxDocumentLauncher.launch(pending.suggestedFileName)
+            TrackExportFormat.TCX -> tcxDocumentLauncher.launch(pending.suggestedFileName)
+        }
+    }
 
     LaunchedEffect(state.isDeleted) {
         if (state.isDeleted) {
@@ -133,6 +182,7 @@ public fun SummaryRoute(
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onOpenShareSheet = openShareSheetWithSnapshot,
+        onExportTrack = viewModel::onExportTrack,
         onRequestDelete = viewModel::onRequestDelete,
         onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
         onConfirmDelete = viewModel::onConfirmDelete,
@@ -206,6 +256,7 @@ public fun SummaryScreen(
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onExportTrack: (TrackExportFormat) -> Unit = {},
     onMapReady: (GmsGoogleMap) -> Unit = {},
     onMapSizeChanged: (IntSize) -> Unit = {}
 ) {
@@ -297,6 +348,7 @@ public fun SummaryScreen(
             else -> {
                 SummaryBody(
                     state = state,
+                    onExportTrack = onExportTrack,
                     onMapReady = onMapReady,
                     onMapSizeChanged = onMapSizeChanged,
                     modifier = Modifier
@@ -311,6 +363,7 @@ public fun SummaryScreen(
 @Composable
 private fun SummaryBody(
     state: SummaryUiState,
+    onExportTrack: (TrackExportFormat) -> Unit,
     onMapReady: (GmsGoogleMap) -> Unit,
     onMapSizeChanged: (IntSize) -> Unit,
     modifier: Modifier = Modifier
@@ -360,8 +413,79 @@ private fun SummaryBody(
         items(items = rows, key = { it.id }) { row ->
             SegmentBreakdownRow(item = row)
         }
+        item(key = "summary_track_export") {
+            SummaryTrackExportCard(onExportTrack = onExportTrack)
+        }
     }
 }
+
+@Composable
+private fun SummaryTrackExportCard(onExportTrack: (TrackExportFormat) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(PureRunSurface)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.summary_export_section_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            text = stringResource(R.string.summary_export_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = { onExportTrack(TrackExportFormat.GPX) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.summary_export_gpx))
+            }
+            OutlinedButton(
+                onClick = { onExportTrack(TrackExportFormat.TCX) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = stringResource(R.string.summary_export_tcx))
+            }
+        }
+    }
+}
+
+private suspend fun writeTrackXmlToUri(context: Context, uri: Uri, content: String): Boolean =
+    withContext(Dispatchers.IO) {
+        try {
+            val stream = context.contentResolver.openOutputStream(uri) ?: return@withContext false
+            stream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                writer.write(content)
+            }
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 
 @OptIn(MapsComposeExperimentalApi::class)
 @Composable
