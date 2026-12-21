@@ -21,7 +21,7 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - Flagship zero-SDK Social Share Card (`4:5` / adaptive `9:16` with pure-running breakdown table & IG safe-zone centering, Privacy Pure Route Poster / pixel-locked Dark Map / Transparent PNG Sticker) via Android System Sharesheet & `MediaStore`.
   - Android 17 (`compileSdk = 37`, `targetSdk = 37`) + AGP 9.5 / Gradle 9.6 toolchain upgrade and instant centered cold-start map lock.
 
-## v2 — Auto-Lap, GPX/TCX Export, Offline Audio Pace Cues & Local Trends (Current)
+## v2 — Auto-Lap, GPX/TCX Export, Offline Audio Pace Cues & Local Trends (Completed)
 - **Spec**: [docs/v2-spec.md](docs/v2-spec.md)
 - **Focus**:
   - Distance-based auto-lap (`Off` / `400m` / `1 km` / `2 km`, counting pure running segment distance) & industry-standard `GPX 1.1` / `TCX v2` single-workout track export for Strava / Garmin / external tools.
