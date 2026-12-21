@@ -1,5 +1,6 @@
 package com.dwyanelin.run.feature.history
 
+import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
 
 public data class HistoryListItemUiModel(
@@ -46,6 +47,8 @@ public data class SummaryUiState(
     val totalRunningDistanceText: String = "0.00 km",
     val overallRunningPaceText: String = "--'--\"/km",
     val totalWalkingTimeText: String = "00:00",
+    val totalStepsFormatted: String? = null,
+    val runningCadenceText: String = Cadence.PLACEHOLDER,
     val polylines: List<SummaryPolylineUiModel> = emptyList(),
     val allPoints: List<SummaryCoordinate> = emptyList(),
     val segments: List<SummarySegmentUiModel> = emptyList(),

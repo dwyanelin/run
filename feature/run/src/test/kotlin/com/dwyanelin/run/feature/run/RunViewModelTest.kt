@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -158,7 +159,8 @@ class RunViewModelTest {
                 primaryRunningPace = Pace(360),
                 instantRollingPace = null,
                 totalDistance = Distance.ofMeters(133.0),
-                totalElapsedMillis = 60_000L
+                totalElapsedMillis = 60_000L,
+                totalSteps = 3_420
             )
             controller.mutableSnapshot.value =
                 ActiveRunSnapshot(GpsReadiness.READY, p2, session, metrics)
@@ -171,6 +173,7 @@ class RunViewModelTest {
             assertEquals("--'--\"/km", active.instantRollingPaceDisplay)
             assertEquals("0.13", active.totalDistanceKilometersDisplay)
             assertEquals("01:00", active.totalElapsedDisplay)
+            assertEquals("3,420", active.totalStepsDisplay)
             assertEquals(2, active.polylines.size)
             assertEquals(2, active.segments.size)
 
@@ -194,6 +197,55 @@ class RunViewModelTest {
             viewModel.onIntent(RunUiIntent.OnSummaryNavigationConsumed)
             runCurrent()
             assertNull(awaitItem().completedSessionIdToNavigate)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `triggers manual next segment and clears visual cooldown after two seconds`() = runTest {
+        val controller = FakeActiveRunController()
+        val viewModel = RunViewModel(controller, Clock { 61_000L })
+        runCurrent()
+
+        viewModel.uiState.test {
+            awaitItem()
+            val p0 = GeoPoint(25.0330, 121.5654, 4f, 2.5f, 1_000L)
+            val seg = WorkoutSegment(
+                id = "r1",
+                orderIndex = 0,
+                type = SegmentType.RUNNING,
+                sequenceNumberForType = 1,
+                startTimeMillis = 1_000L,
+                endTimeMillis = null,
+                points = listOf(p0),
+                distance = Distance.ofMeters(100.0)
+            )
+            val session = WorkoutSession("s1", 1_000L, null, listOf(seg))
+            val metrics = LiveRunMetrics(
+                currentMode = SegmentType.RUNNING,
+                currentSegmentLabelNumber = 1,
+                primaryRunningPace = Pace(360),
+                instantRollingPace = Pace(355),
+                totalDistance = Distance.ofMeters(100.0),
+                totalElapsedMillis = 36_000L,
+                totalSteps = null
+            )
+            controller.mutableSnapshot.value =
+                ActiveRunSnapshot(GpsReadiness.READY, p0, session, metrics)
+            runCurrent()
+
+            val active = awaitItem()
+            assertNull(active.totalStepsDisplay)
+            assertFalse(active.isNextSegmentOnCooldown)
+
+            viewModel.onIntent(RunUiIntent.OnNextSegmentClicked)
+            runCurrent()
+            assertEquals(1, controller.manualSplitCount)
+            assertTrue(expectMostRecentItem().isNextSegmentOnCooldown)
+
+            advanceTimeBy(2_100L)
+            runCurrent()
+            assertFalse(expectMostRecentItem().isNextSegmentOnCooldown)
             cancelAndIgnoreRemainingEvents()
         }
     }

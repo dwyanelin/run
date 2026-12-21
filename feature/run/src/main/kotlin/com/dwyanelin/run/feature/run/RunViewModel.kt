@@ -6,11 +6,15 @@ import com.dwyanelin.run.core.domain.model.ActiveRunSnapshot
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.Clock
+import com.dwyanelin.run.core.domain.service.ActivityStateMachine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,10 +32,12 @@ public class RunViewModel @Inject constructor(
         val showPermissionRationale: Boolean = false,
         val isSegmentSheetExpanded: Boolean = false,
         val isAutoFollowingUser: Boolean = true,
+        val isNextSegmentOnCooldown: Boolean = false,
         val completedSessionIdToNavigate: String? = null
     )
 
     private val localFlags = MutableStateFlow(LocalViewFlags())
+    private var nextSegmentCooldownJob: Job? = null
 
     public val uiState: StateFlow<RunUiState> = combine(
         activeRunController.snapshot,
@@ -74,10 +80,26 @@ public class RunViewModel @Inject constructor(
             RunUiIntent.OnRecenterMapClicked ->
                 localFlags.update { it.copy(isAutoFollowingUser = true) }
 
+            RunUiIntent.OnNextSegmentClicked -> triggerManualNextSegment()
+
             RunUiIntent.OnLongPressStopConfirmed -> stopActiveRun()
 
             RunUiIntent.OnSummaryNavigationConsumed ->
                 localFlags.update { it.copy(completedSessionIdToNavigate = null) }
+        }
+    }
+
+    private fun triggerManualNextSegment() {
+        viewModelScope.launch {
+            val splitOccurred = activeRunController.manualNextSegment()
+            if (splitOccurred) {
+                nextSegmentCooldownJob?.cancel()
+                localFlags.update { it.copy(isNextSegmentOnCooldown = true) }
+                nextSegmentCooldownJob = launch {
+                    delay(ActivityStateMachine.MANUAL_SPLIT_COOLDOWN_MILLIS)
+                    localFlags.update { it.copy(isNextSegmentOnCooldown = false) }
+                }
+            }
         }
     }
 
@@ -86,11 +108,13 @@ public class RunViewModel @Inject constructor(
             localFlags.update { it.copy(showPermissionRationale = true) }
             return
         }
+        nextSegmentCooldownJob?.cancel()
         localFlags.update {
             it.copy(
                 showPermissionRationale = false,
                 isAutoFollowingUser = true,
-                isSegmentSheetExpanded = false
+                isSegmentSheetExpanded = false,
+                isNextSegmentOnCooldown = false
             )
         }
         viewModelScope.launch {
@@ -111,11 +135,13 @@ public class RunViewModel @Inject constructor(
     }
 
     private fun stopActiveRun() {
+        nextSegmentCooldownJob?.cancel()
         viewModelScope.launch {
             val completedId = activeRunController.stopRun()
             localFlags.update {
                 it.copy(
                     isSegmentSheetExpanded = false,
+                    isNextSegmentOnCooldown = false,
                     completedSessionIdToNavigate = completedId
                 )
             }
@@ -168,6 +194,8 @@ public class RunViewModel @Inject constructor(
                 ?: Pace.PLACEHOLDER_WITH_UNIT,
             totalDistanceKilometersDisplay = metrics.totalDistance.formatKilometers(),
             totalElapsedDisplay = DurationFormatter.formatElapsed(metrics.totalElapsedMillis),
+            totalStepsDisplay = metrics.totalSteps?.let(StepCountFormatter::format),
+            isNextSegmentOnCooldown = flags.isNextSegmentOnCooldown,
             polylines = polylines,
             segments = segmentItems,
             showPermissionRationale = flags.showPermissionRationale,
