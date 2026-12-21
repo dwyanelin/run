@@ -43,6 +43,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunDangerAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
+import com.dwyanelin.run.core.domain.model.TrendGranularity
 
 @Composable
 public fun HistoryRoute(
@@ -57,6 +58,9 @@ public fun HistoryRoute(
         state = state,
         onBack = onBack,
         onOpenSummary = onOpenSummary,
+        onSelectTab = viewModel::onSelectTab,
+        onSelectTrendGranularity = viewModel::onSelectTrendGranularity,
+        onSelectTrendBucket = viewModel::onSelectTrendBucket,
         onRequestDelete = viewModel::onRequestDelete,
         onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
         onConfirmDelete = viewModel::onConfirmDelete,
@@ -73,7 +77,10 @@ public fun HistoryScreen(
     onRequestDelete: (String) -> Unit,
     onDismissDeleteDialog: () -> Unit,
     onConfirmDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectTab: (HistoryTab) -> Unit = {},
+    onSelectTrendGranularity: (TrendGranularity) -> Unit = {},
+    onSelectTrendBucket: (Int) -> Unit = {}
 ) {
     if (state.pendingDeleteSessionId != null) {
         DeleteWorkoutConfirmationDialog(
@@ -104,40 +111,69 @@ public fun HistoryScreen(
             )
         }
     ) { innerPadding ->
-        when {
-            state.isLoading -> {
-                Box(
+        if (state.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = PureRunRunningAccent)
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CircularProgressIndicator(color = PureRunRunningAccent)
+                    TrendPillButton(
+                        text = stringResource(R.string.history_tab_list),
+                        selected = state.selectedTab == HistoryTab.LIST,
+                        onClick = { onSelectTab(HistoryTab.LIST) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    TrendPillButton(
+                        text = stringResource(R.string.history_tab_trends),
+                        selected = state.selectedTab == HistoryTab.TRENDS,
+                        onClick = { onSelectTab(HistoryTab.TRENDS) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            }
 
-            state.items.isEmpty() -> {
-                HistoryEmptyState(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
-            }
+                when (state.selectedTab) {
+                    HistoryTab.LIST -> if (state.items.isEmpty()) {
+                        HistoryEmptyState(modifier = Modifier.fillMaxSize())
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(items = state.items, key = { it.sessionId }) { item ->
+                                HistoryWorkoutCard(
+                                    item = item,
+                                    onClick = { onOpenSummary(item.sessionId) },
+                                    onDeleteClick = { onRequestDelete(item.sessionId) }
+                                )
+                            }
+                        }
+                    }
 
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(items = state.items, key = { it.sessionId }) { item ->
-                        HistoryWorkoutCard(
-                            item = item,
-                            onClick = { onOpenSummary(item.sessionId) },
-                            onDeleteClick = { onRequestDelete(item.sessionId) }
-                        )
+                    HistoryTab.TRENDS -> {
+                        val trends = state.trends
+                        if (trends != null) {
+                            HistoryTrendsSection(
+                                trends = trends,
+                                onSelectGranularity = onSelectTrendGranularity,
+                                onSelectBucket = onSelectTrendBucket
+                            )
+                        }
                     }
                 }
             }

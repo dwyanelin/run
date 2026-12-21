@@ -4,7 +4,32 @@ import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardConfig
 import com.dwyanelin.run.core.domain.model.ShareCardContent
+import com.dwyanelin.run.core.domain.model.TrendGranularity
 import com.dwyanelin.run.core.domain.service.TrackExportFormat
+
+public enum class HistoryTab {
+    LIST,
+    TRENDS
+}
+
+public data class TrendBucketUiModel(
+    val label: String,
+    val runningDistanceKm: Double,
+    val runningDistanceKmText: String,
+    val averagePaceSeconds: Int?,
+    val averagePaceText: String,
+    val workoutCount: Int
+)
+
+public data class HistoryTrendsUiModel(
+    val granularity: TrendGranularity,
+    val buckets: List<TrendBucketUiModel>,
+    val totalRunningDistanceText: String,
+    val overallAveragePaceText: String,
+    val overallAveragePaceSeconds: Int?,
+    val totalWorkouts: Int,
+    val selectedBucketIndex: Int?
+)
 
 public data class HistoryListItemUiModel(
     val sessionId: String,
@@ -16,7 +41,10 @@ public data class HistoryListItemUiModel(
 
 public data class HistoryUiState(
     val isLoading: Boolean = true,
+    val selectedTab: HistoryTab = HistoryTab.LIST,
+    val trendGranularity: TrendGranularity = TrendGranularity.WEEKLY,
     val items: List<HistoryListItemUiModel> = emptyList(),
+    val trends: HistoryTrendsUiModel? = null,
     val pendingDeleteSessionId: String? = null
 )
 

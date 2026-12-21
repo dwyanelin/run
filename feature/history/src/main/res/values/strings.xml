@@ -59,4 +59,19 @@
     <string name="summary_export_gpx_success">已匯出 GPX 軌跡檔案</string>
     <string name="summary_export_tcx_success">已匯出 TCX 軌跡檔案</string>
     <string name="summary_export_failed">匯出軌跡檔案失敗，請稍後再試</string>
+    <string name="history_tab_list">紀錄</string>
+    <string name="history_tab_trends">趨勢</string>
+    <string name="trends_granularity_weekly">近 8 週</string>
+    <string name="trends_granularity_monthly">近 6 個月</string>
+    <string name="trends_kpi_running_distance">累積純跑距離</string>
+    <string name="trends_kpi_avg_pace">平均純跑配速</string>
+    <string name="trends_kpi_workouts">跑步次數</string>
+    <string name="trends_workouts_count">%1$d 次</string>
+    <string name="trends_chart_distance_title">純跑步距離（km）</string>
+    <string name="trends_chart_pace_title">純跑步平均配速</string>
+    <string name="trends_chart_pace_hint">越上方代表配速越快</string>
+    <string name="trends_bucket_distance_callout">%1$s · %2$s km（%3$d 次）</string>
+    <string name="trends_bucket_pace_callout">%1$s · %2$s</string>
+    <string name="trends_empty_title">此期間尚無跑步紀錄</string>
+    <string name="trends_empty_body">完成跑步後，這裡會自動呈現純跑步距離與純跑配速的長期趨勢。</string>
 </resources>
