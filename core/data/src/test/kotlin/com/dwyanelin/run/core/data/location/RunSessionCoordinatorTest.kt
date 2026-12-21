@@ -1,15 +1,21 @@
 package com.dwyanelin.run.core.data.location
 
+import com.dwyanelin.run.core.domain.model.AudioCueConfig
+import com.dwyanelin.run.core.domain.model.AudioCueEvent
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.GpsReadiness
+import com.dwyanelin.run.core.domain.model.RunAssistConfig
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.StepDelta
 import com.dwyanelin.run.core.domain.model.WorkoutSession
+import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.Clock
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.IdGenerator
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,6 +103,38 @@ class RunSessionCoordinatorTest {
         }
     }
 
+    private class FakeRunAssistConfigRepository(
+        initial: RunAssistConfig = RunAssistConfig.default()
+    ) : RunAssistConfigRepository {
+        private val state = MutableStateFlow(initial)
+
+        override fun observeConfig(): Flow<RunAssistConfig> = state
+
+        override suspend fun getConfig(): RunAssistConfig = state.value
+
+        override suspend fun updateConfig(config: RunAssistConfig) {
+            state.value = config
+        }
+    }
+
+    private class FakeAudioCueSpeaker : AudioCueSpeaker {
+        val spokenEvents = mutableListOf<AudioCueEvent>()
+        var sampleCount: Int = 0
+
+        override fun speak(event: AudioCueEvent, config: AudioCueConfig) {
+            spokenEvents.add(event)
+        }
+
+        override fun speakSample(config: AudioCueConfig) {
+            sampleCount += 1
+        }
+    }
+
+    private fun defaultAssist(): RunAssistCollaborator = RunAssistCollaborator(
+        configRepository = FakeRunAssistConfigRepository(),
+        audioCueSpeaker = FakeAudioCueSpeaker()
+    )
+
     private class FakeServiceBridge : ForegroundServiceBridge {
         var startCount: Int = 0
         var stopCount: Int = 0
@@ -135,6 +173,7 @@ class RunSessionCoordinatorTest {
             stepStream,
             workoutRepo,
             configRepo,
+            defaultAssist(),
             bridge,
             clock,
             idGen,
@@ -181,6 +220,7 @@ class RunSessionCoordinatorTest {
             stepStream,
             workoutRepo,
             configRepo,
+            defaultAssist(),
             bridge,
             clock,
             idGen,
@@ -229,6 +269,7 @@ class RunSessionCoordinatorTest {
                 stepStream,
                 workoutRepo,
                 FakeConfigRepository(),
+                defaultAssist(),
                 FakeServiceBridge(),
                 clock,
                 idGen,
@@ -268,6 +309,7 @@ class RunSessionCoordinatorTest {
             stepStream = FakeStepStream(),
             workoutRepository = FakeWorkoutRepository(),
             detectionConfigRepository = FakeConfigRepository(),
+            runAssist = defaultAssist(),
             serviceBridge = FakeServiceBridge(),
             clock = Clock { 2_000L },
             idGenerator = IdGenerator { "id-1" },
@@ -278,5 +320,60 @@ class RunSessionCoordinatorTest {
 
         assertEquals(GpsReadiness.READY, coordinator.snapshot.value.gpsReadiness)
         assertEquals(seedPoint, coordinator.snapshot.value.latestLocation)
+    }
+
+    @Test
+    fun `dispatches audio cue and checkpoints immediately on distance auto-lap`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val appScope = TestScope(dispatcher)
+        var nowMillis = 10_000L
+        var idSeq = 0
+        val locationStream = FakeLocationStream().apply {
+            permissionGranted = true
+            lastKnown = point(0.0, nowMillis)
+        }
+        val workoutRepo = FakeWorkoutRepository()
+        val speaker = FakeAudioCueSpeaker()
+        val assistRepo = FakeRunAssistConfigRepository(
+            RunAssistConfig(
+                autoLapOption = AutoLapOption.METERS_400,
+                audioCueConfig = AudioCueConfig(
+                    enabled = true,
+                    headsetOnly = true,
+                    announceModeTransitions = true
+                )
+            )
+        )
+        val coordinator = RunSessionCoordinator(
+            locationStream = locationStream,
+            stepStream = FakeStepStream(),
+            workoutRepository = workoutRepo,
+            detectionConfigRepository = FakeConfigRepository(),
+            runAssist = RunAssistCollaborator(assistRepo, speaker),
+            serviceBridge = FakeServiceBridge(),
+            clock = Clock { nowMillis },
+            idGenerator = IdGenerator {
+                idSeq += 1
+                "id-$idSeq"
+            },
+            appScope = appScope
+        )
+
+        coordinator.startRun()
+        appScope.runCurrent()
+
+        var dist = 0.0
+        locationStream.locations.emit(point(0.0, nowMillis))
+        appScope.runCurrent()
+        repeat(136) {
+            nowMillis += 1_000L
+            dist += 3.0
+            locationStream.locations.emit(point(dist, nowMillis))
+            appScope.runCurrent()
+        }
+
+        assertEquals(2, coordinator.snapshot.value.activeSession?.segments?.size)
+        assertTrue(speaker.spokenEvents.any { it is AudioCueEvent.SegmentCompleted })
+        coordinator.stopRun()
     }
 }

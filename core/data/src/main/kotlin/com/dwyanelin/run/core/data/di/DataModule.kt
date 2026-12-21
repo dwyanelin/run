@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import com.dwyanelin.run.core.data.audio.AndroidAudioCueSpeaker
 import com.dwyanelin.run.core.data.local.PureRunDatabase
 import com.dwyanelin.run.core.data.local.RoomWorkoutBackupRepository
 import com.dwyanelin.run.core.data.local.RoomWorkoutRepository
@@ -16,14 +17,17 @@ import com.dwyanelin.run.core.data.location.ForegroundServiceBridge
 import com.dwyanelin.run.core.data.location.FusedLocationStream
 import com.dwyanelin.run.core.data.location.RunSessionCoordinator
 import com.dwyanelin.run.core.data.preferences.DataStoreDetectionConfigRepository
+import com.dwyanelin.run.core.data.preferences.DataStoreRunAssistConfigRepository
 import com.dwyanelin.run.core.data.updater.GooglePlayAppUpdateClient
 import com.dwyanelin.run.core.data.updater.PlayAppUpdateClient
 import com.dwyanelin.run.core.data.updater.PlayAppUpdateRepository
 import com.dwyanelin.run.core.data.updater.PlayUpdateFlowLauncher
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.AppUpdateRepository
+import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
@@ -57,6 +61,16 @@ public abstract class DataBindsModule {
     public abstract fun bindDetectionConfigRepository(
         impl: DataStoreDetectionConfigRepository
     ): DetectionConfigRepository
+
+    @Binds
+    @Singleton
+    public abstract fun bindRunAssistConfigRepository(
+        impl: DataStoreRunAssistConfigRepository
+    ): RunAssistConfigRepository
+
+    @Binds
+    @Singleton
+    public abstract fun bindAudioCueSpeaker(impl: AndroidAudioCueSpeaker): AudioCueSpeaker
 
     @Binds
     @Singleton
