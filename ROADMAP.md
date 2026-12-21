@@ -12,16 +12,21 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - Local Room history persistence, local JSON backup export/import, and minimal threshold settings.
   - Google-grade engineering SOP (DDD `:core:domain` 100% coverage, pre-commit & PR CI gates) + Google Play Internal Testing CD & Play In-App Updates.
 
-## v1.1 — Pro Interval Splits, Step Cadence & Social Share Cards (Current)
+## v1.1 — Pro Interval Splits, Step Cadence & Social Share Cards (Completed)
 - **Spec**: [docs/v1.1-spec.md](docs/v1.1-spec.md)
 - **Focus**:
   - Hardware low-power step counting (`TYPE_STEP_COUNTER`) with symmetrical top-right floating pill during runs, per-segment step attribution, and Summary KPIs (`總步數` + `純跑步頻 spm`).
   - Pro-runner manual Next Segment (`下一段`) in a zero-extra-height Material 3 Split Action Row (universal interval split from either Running or Walking, 2s anti-double-tap cooldown, polyline continuity).
   - Long-press Stop refined from `1.2s` to `1.0s`.
-  - Flagship zero-SDK Social Share Card (`4:5` / `9:16`, Privacy Pure Route Poster / Dark Map / Transparent PNG Sticker, optional running splits) via Android System Sharesheet & `MediaStore`.
+  - Flagship zero-SDK Social Share Card (`4:5` / adaptive `9:16` with pure-running breakdown table & IG safe-zone centering, Privacy Pure Route Poster / pixel-locked Dark Map / Transparent PNG Sticker) via Android System Sharesheet & `MediaStore`.
+  - Android 17 (`compileSdk = 37`, `targetSdk = 37`) + AGP 9.5 / Gradle 9.6 toolchain upgrade and instant centered cold-start map lock.
 
-## v2 — Future Ideas (Not Scheduled Yet)
-- GPX / TCX export & distance-based auto-lap (e.g. every 1 km).
-- Optional audio pace cues via Bluetooth headphones.
+## v2 — Auto-Lap, GPX/TCX Export, Offline Audio Pace Cues & Local Trends (Current)
+- **Spec**: [docs/v2-spec.md](docs/v2-spec.md)
+- **Focus**:
+  - Distance-based auto-lap (`Off` / `400m` / `1 km` / `2 km`, counting pure running segment distance) & industry-standard `GPX 1.1` / `TCX v2` single-workout track export for Strava / Garmin / external tools.
+  - 100% offline Bluetooth/wired headphone audio pace cues via Android `TextToSpeech` + `AudioFocus` music ducking (headset-only safeguard by default, announces completed splits and optional Run↔Walk transitions).
+  - 100% local Weekly (last 8 weeks) & Monthly (last 6 months) pure running distance bar charts and pace trend line charts integrated inside History via Material 3 segmented tabs.
+
+## v3 — Future Ideas (Not Scheduled Yet)
 - Optional auto-pause toggle when standing still.
-- Monthly/weekly running distance & pace trend charts (100% local).
