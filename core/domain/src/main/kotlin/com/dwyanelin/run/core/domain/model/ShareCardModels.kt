@@ -43,10 +43,7 @@ public class ShareCardConfig(
     }
 }
 
-public class NormalizedPoint(
-    public val x: Float,
-    public val y: Float
-) {
+public class NormalizedPoint(public val x: Float, public val y: Float) {
     init {
         require(x in 0.0f..1.0f) { "NormalizedPoint x must be in [0, 1]." }
         require(y in 0.0f..1.0f) { "NormalizedPoint y must be in [0, 1]." }

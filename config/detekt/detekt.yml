@@ -1,7 +1,3 @@
-build:
-  maxIssues: 0
-  excludeCorrectable: false
-
 config:
   validation: true
   warningsAsErrors: true
@@ -9,24 +5,24 @@ config:
 complexity:
   LongMethod:
     active: true
-    threshold: 80
+    allowedLines: 80
     ignoreAnnotated: ['Composable']
   LongParameterList:
     active: true
-    functionThreshold: 7
-    constructorThreshold: 9
+    allowedFunctionParameters: 7
+    allowedConstructorParameters: 9
     ignoreDefaultParameters: true
     ignoreAnnotated: ['Composable']
   CyclomaticComplexMethod:
     active: true
-    threshold: 15
+    allowedComplexity: 15
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
     active: true
-    thresholdInFiles: 20
-    thresholdInClasses: 20
-    thresholdInInterfaces: 15
-    thresholdInObjects: 15
+    allowedFunctionsPerFile: 20
+    allowedFunctionsPerClass: 20
+    allowedFunctionsPerInterface: 15
+    allowedFunctionsPerObject: 15
 
 naming:
   FunctionNaming:

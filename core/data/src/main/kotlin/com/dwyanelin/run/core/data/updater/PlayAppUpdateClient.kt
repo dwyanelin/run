@@ -22,18 +22,14 @@ import kotlinx.coroutines.tasks.await
 public sealed interface PlayUpdateInfoSnapshot {
     public object UpToDate : PlayUpdateInfoSnapshot
 
-    public data class FlexibleAvailable(
-        val availableVersionCode: Int,
-        val rawInfo: Any
-    ) : PlayUpdateInfoSnapshot
+    public data class FlexibleAvailable(val availableVersionCode: Int, val rawInfo: Any) :
+        PlayUpdateInfoSnapshot
 
     public object Downloaded : PlayUpdateInfoSnapshot
 
     public object UnavailableOutsidePlay : PlayUpdateInfoSnapshot
 
-    public data class Failed(
-        val reason: String
-    ) : PlayUpdateInfoSnapshot
+    public data class Failed(val reason: String) : PlayUpdateInfoSnapshot
 }
 
 public interface PlayAppUpdateClient {

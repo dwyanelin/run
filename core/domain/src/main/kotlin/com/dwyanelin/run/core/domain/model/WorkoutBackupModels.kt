@@ -58,9 +58,7 @@ public class WorkoutBackupMergePlan(
 public sealed interface WorkoutBackupExportResult {
     public object Empty : WorkoutBackupExportResult
 
-    public class Ready(
-        public val payload: WorkoutBackupPayload
-    ) : WorkoutBackupExportResult {
+    public class Ready(public val payload: WorkoutBackupPayload) : WorkoutBackupExportResult {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Ready) return false
@@ -70,9 +68,7 @@ public sealed interface WorkoutBackupExportResult {
         override fun hashCode(): Int = payload.hashCode()
     }
 
-    public class Failed(
-        public val reason: String
-    ) : WorkoutBackupExportResult {
+    public class Failed(public val reason: String) : WorkoutBackupExportResult {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Failed) return false
@@ -84,10 +80,8 @@ public sealed interface WorkoutBackupExportResult {
 }
 
 public sealed interface WorkoutBackupImportResult {
-    public class Success(
-        public val importedCount: Int,
-        public val skippedCount: Int
-    ) : WorkoutBackupImportResult {
+    public class Success(public val importedCount: Int, public val skippedCount: Int) :
+        WorkoutBackupImportResult {
         init {
             require(importedCount >= 0) { "Imported count must be non-negative." }
             require(skippedCount >= 0) { "Skipped count must be non-negative." }
@@ -107,9 +101,7 @@ public sealed interface WorkoutBackupImportResult {
         }
     }
 
-    public class Failed(
-        public val reason: String
-    ) : WorkoutBackupImportResult {
+    public class Failed(public val reason: String) : WorkoutBackupImportResult {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Failed) return false

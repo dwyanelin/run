@@ -7,9 +7,7 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-public class Distance(
-    public val meters: Double
-) {
+public class Distance(public val meters: Double) {
     init {
         require(meters.isFinite() && meters >= 0.0) {
             "Distance meters must be finite and non-negative."

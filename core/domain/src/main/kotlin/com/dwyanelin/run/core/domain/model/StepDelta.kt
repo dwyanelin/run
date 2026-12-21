@@ -1,9 +1,6 @@
 package com.dwyanelin.run.core.domain.model
 
-public class StepDelta(
-    public val deltaSteps: Int,
-    public val timestampMillis: Long
-) {
+public class StepDelta(public val deltaSteps: Int, public val timestampMillis: Long) {
     init {
         require(deltaSteps >= 0) { "StepDelta deltaSteps must be non-negative." }
         require(timestampMillis > 0L) { "StepDelta timestampMillis must be positive." }

@@ -11,13 +11,9 @@ public enum class GpsRejectionReason {
 }
 
 public sealed interface GpsFilterDecision {
-    public class Accepted(
-        public val point: GeoPoint
-    ) : GpsFilterDecision
+    public class Accepted(public val point: GeoPoint) : GpsFilterDecision
 
-    public class Rejected(
-        public val reason: GpsRejectionReason
-    ) : GpsFilterDecision
+    public class Rejected(public val reason: GpsRejectionReason) : GpsFilterDecision
 }
 
 public class GpsFilter(

@@ -2,9 +2,7 @@ package com.dwyanelin.run.core.domain.model
 
 import kotlin.math.roundToInt
 
-public class Speed(
-    public val metersPerSecond: Double
-) {
+public class Speed(public val metersPerSecond: Double) {
     init {
         require(metersPerSecond.isFinite() && metersPerSecond >= 0.0) {
             "Speed metersPerSecond must be finite and non-negative."

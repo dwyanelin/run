@@ -19,10 +19,7 @@ public data class HistoryUiState(
     val pendingDeleteSessionId: String? = null
 )
 
-public data class SummaryCoordinate(
-    val latitude: Double,
-    val longitude: Double
-)
+public data class SummaryCoordinate(val latitude: Double, val longitude: Double)
 
 public data class SummaryPolylineUiModel(
     val id: String,

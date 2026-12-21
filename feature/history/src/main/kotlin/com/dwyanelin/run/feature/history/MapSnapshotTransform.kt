@@ -21,10 +21,7 @@ internal data class FloatRect(
     }
 }
 
-internal data class MapSnapshotData(
-    val bitmap: Bitmap,
-    val routeBoundsPx: FloatRect?
-)
+internal data class MapSnapshotData(val bitmap: Bitmap, val routeBoundsPx: FloatRect?)
 
 internal object MapSnapshotTransform {
     private const val MIN_ROUTE_SPAN_PX = 1f
