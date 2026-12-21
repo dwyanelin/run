@@ -7,8 +7,10 @@ import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
 import com.dwyanelin.run.core.domain.model.ShareCardStyle
+import com.dwyanelin.run.core.domain.model.TrendGranularity
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.model.WorkoutSession
+import com.dwyanelin.run.core.domain.port.Clock
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.dwyanelin.run.core.domain.service.TrackExportFormat
 import kotlinx.coroutines.Dispatchers
@@ -108,17 +110,40 @@ class HistoryAndSummaryViewModelTest {
     fun `history viewmodel lists workouts and deletes only after explicit confirmation`() =
         runTest {
             val repo = FakeWorkoutRepository(listOf(sampleSession()))
-            val viewModel = HistoryViewModel(repo)
+            val fixedClock = Clock { 1_700_000_690_000L }
+            val viewModel = HistoryViewModel(repo, fixedClock)
 
             viewModel.uiState.test {
                 awaitItem() // initial loading
                 runCurrent()
                 val loaded = awaitItem()
                 assertFalse(loaded.isLoading)
+                assertEquals(HistoryTab.LIST, loaded.selectedTab)
                 assertEquals(1, loaded.items.size)
                 assertEquals("1.50 km", loaded.items[0].totalDistanceText)
                 assertEquals("11:30", loaded.items[0].totalDurationText)
                 assertEquals("6'30\"/km", loaded.items[0].runningAveragePaceText)
+                assertEquals("1.00 km", loaded.trends?.totalRunningDistanceText)
+                assertEquals("6'30\"/km", loaded.trends?.overallAveragePaceText)
+                assertEquals(8, loaded.trends?.buckets?.size)
+
+                viewModel.onSelectTab(HistoryTab.TRENDS)
+                runCurrent()
+                assertEquals(HistoryTab.TRENDS, expectMostRecentItem().selectedTab)
+
+                viewModel.onSelectTrendGranularity(TrendGranularity.MONTHLY)
+                runCurrent()
+                val monthlyState = expectMostRecentItem()
+                assertEquals(TrendGranularity.MONTHLY, monthlyState.trendGranularity)
+                assertEquals(6, monthlyState.trends?.buckets?.size)
+
+                viewModel.onSelectTrendBucket(0)
+                runCurrent()
+                assertEquals(0, expectMostRecentItem().trends?.selectedBucketIndex)
+
+                viewModel.onSelectTab(HistoryTab.LIST)
+                runCurrent()
+                expectMostRecentItem()
 
                 viewModel.onRequestDelete("session-1")
                 runCurrent()
