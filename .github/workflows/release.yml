@@ -56,8 +56,13 @@ jobs:
           KEYSTORE_FILE="$RUNNER_TEMP/purerun-release.jks"
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
 
+          VERSION_BASE=$(awk -F= '/^purerun\.versionBase=/{print $2}' gradle.properties | tr -d '[:space:]')
+          if [ -z "$VERSION_BASE" ]; then
+            echo "ERROR: Missing purerun.versionBase in gradle.properties." >&2
+            exit 1
+          fi
           VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
-          VERSION_NAME="1.0.${VERSION_CODE}"
+          VERSION_NAME="${VERSION_BASE}.${VERSION_CODE}"
           AAB_FILENAME="PureRun-v${VERSION_NAME}-release.aab"
 
           echo "PURERUN_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
