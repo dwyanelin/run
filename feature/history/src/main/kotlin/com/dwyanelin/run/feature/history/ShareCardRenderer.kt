@@ -46,9 +46,7 @@ internal object ShareCardRenderer {
     private const val COLOR_SURFACE_CONTAINER = 0xFF1F2630.toInt()
     private const val COLOR_BORDER = 0xFF2D3644.toInt()
     private const val COLOR_RUNNING = 0xFFA8FF60.toInt()
-    private const val COLOR_RUNNING_GLOW = 0x4DA8FF60
     private const val COLOR_WALKING = 0xFFFFB74D.toInt()
-    private const val COLOR_WALKING_GLOW = 0x4DFFB74D
     private const val COLOR_TEXT_PRIMARY = 0xFFF0F6FC.toInt()
     private const val COLOR_TEXT_SECONDARY = 0xFFB1BAC4.toInt()
     private const val COLOR_SHADOW = 0xB3000000.toInt()
@@ -64,7 +62,6 @@ internal object ShareCardRenderer {
     private const val KPI_LABEL_SIZE = 24f
     private const val SPLIT_TEXT_SIZE = 26f
     private const val ROUTE_STROKE_WIDTH = 12f
-    private const val ROUTE_GLOW_WIDTH = 26f
     private const val SHADOW_RADIUS = 10f
     private const val SHADOW_DY = 3f
     private const val BORDER_STROKE_WIDTH = 2f
@@ -384,15 +381,18 @@ internal object ShareCardRenderer {
         side: Float,
         isTransparent: Boolean
     ) {
-        val isRun = line.type == SegmentType.RUNNING
-        val coreColor = if (isRun) COLOR_RUNNING else COLOR_WALKING
-        val glowColor = if (isRun) COLOR_RUNNING_GLOW else COLOR_WALKING_GLOW
+        val coreColor = if (line.type == SegmentType.RUNNING) COLOR_RUNNING else COLOR_WALKING
 
         when {
             line.points.isEmpty() -> Unit
             line.points.size == 1 -> {
                 val pt = line.points.first()
-                val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = coreColor }
+                val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = coreColor
+                    if (isTransparent) {
+                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
+                    }
+                }
                 canvas.drawCircle(
                     offsetX + pt.x * side,
                     offsetY + pt.y * side,
@@ -408,21 +408,16 @@ internal object ShareCardRenderer {
                     val py = offsetY + pt.y * side
                     if (idx == 0) path.moveTo(px, py) else path.lineTo(px, py)
                 }
-                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = ROUTE_GLOW_WIDTH
-                    strokeCap = Paint.Cap.ROUND
-                    strokeJoin = Paint.Join.ROUND
-                    color = if (isTransparent) COLOR_SHADOW else glowColor
-                }
                 val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     strokeWidth = ROUTE_STROKE_WIDTH
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                     color = coreColor
+                    if (isTransparent) {
+                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
+                    }
                 }
-                canvas.drawPath(path, glowPaint)
                 canvas.drawPath(path, linePaint)
             }
         }
