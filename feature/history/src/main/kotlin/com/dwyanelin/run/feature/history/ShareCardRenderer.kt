@@ -25,8 +25,7 @@ internal data class ShareCardLabels(
     val durationLabel: String,
     val stepsLabel: String,
     val cadenceLabel: String,
-    val splitChipFormatter: (Int, String) -> String,
-    val splitOverflowFormatter: (Int) -> String
+    val splits: ShareCardSplitLabels
 )
 
 internal object ShareCardRenderer {
@@ -35,10 +34,8 @@ internal object ShareCardRenderer {
     private const val STORY_HEIGHT_PX = 1920
     private const val HORIZONTAL_PADDING = 72f
     private const val HEADER_TOP_POST = 72f
-    private const val HEADER_TOP_STORY = 148f
     private const val CARD_CORNER_RADIUS = 40f
     private const val TILE_CORNER_RADIUS = 28f
-    private const val CHIP_CORNER_RADIUS = 20f
 
     private const val COLOR_BG_TOP = 0xFF0E1116.toInt()
     private const val COLOR_BG_BOTTOM = 0xFF131A24.toInt()
@@ -60,7 +57,6 @@ internal object ShareCardRenderer {
     private const val HERO_LABEL_SIZE = 28f
     private const val KPI_VALUE_SIZE = 46f
     private const val KPI_LABEL_SIZE = 24f
-    private const val SPLIT_TEXT_SIZE = 26f
     private const val ROUTE_STROKE_WIDTH = 12f
     private const val SHADOW_RADIUS = 10f
     private const val SHADOW_DY = 3f
@@ -69,19 +65,15 @@ internal object ShareCardRenderer {
     private const val ROUTE_HEIGHT_POST_COMPACT = 430f
     private const val ROUTE_HEIGHT_POST_MEDIUM = 530f
     private const val ROUTE_HEIGHT_POST_SPACIOUS = 600f
-    private const val ROUTE_HEIGHT_STORY = 660f
     private const val EDGE_FADE_WIDTH_RATIO = 0.14f
     private const val COLOR_SURFACE_TRANSPARENT = 0x00161B22
-    private const val HEADER_GAP = 42f
-    private const val ROUTE_BOTTOM_GAP = 54f
-    private const val HERO_LABEL_OFFSET = 46f
-    private const val HERO_BOTTOM_GAP = 48f
-    private const val KPI_TILE_HEIGHT = 126f
-    private const val KPI_GAP = 20f
-    private const val SPLITS_TOP_GAP = 28f
-    private const val SPLIT_ROW_HEIGHT = 60f
-    private const val SPLIT_COLUMNS = 3
-    private const val SPLIT_GAP = 16f
+    private const val HEADER_GAP = ShareCardLayout.HEADER_GAP
+    private const val ROUTE_BOTTOM_GAP = ShareCardLayout.ROUTE_BOTTOM_GAP
+    private const val HERO_LABEL_OFFSET = ShareCardLayout.HERO_LABEL_OFFSET
+    private const val HERO_BOTTOM_GAP = ShareCardLayout.HERO_BOTTOM_GAP
+    private const val KPI_TILE_HEIGHT = ShareCardLayout.KPI_TILE_HEIGHT
+    private const val KPI_GAP = ShareCardLayout.KPI_GAP
+    private const val SPLITS_TOP_GAP = ShareCardLayout.SPLITS_TOP_GAP
     private const val DOT_RADIUS = 10f
     private const val DOT_TEXT_GAP = 22f
     private const val HERO_UNIT_GAP = 14f
@@ -112,15 +104,13 @@ internal object ShareCardRenderer {
             drawBackground(canvas, height.toFloat())
         }
 
-        val topStart = when (content.aspectRatio) {
-            ShareCardAspectRatio.POST_4_5 -> HEADER_TOP_POST
-            ShareCardAspectRatio.STORY_9_16 -> HEADER_TOP_STORY
-        }
+        val storyPlan = resolveStoryPlan(content)
+        val topStart = storyPlan?.topStart ?: HEADER_TOP_POST
         var cursorY = drawHeader(canvas, topStart, dateTimeText, labels.brandTitle, isTransparent)
         cursorY += HEADER_GAP
 
         if (content.polylines.isNotEmpty()) {
-            val routeHeight = computeRouteHeight(content)
+            val routeHeight = storyPlan?.routeHeight ?: computePostRouteHeight(content)
             val routeRect = RectF(
                 HORIZONTAL_PADDING,
                 cursorY,
@@ -129,18 +119,39 @@ internal object ShareCardRenderer {
             )
             drawRouteVisual(canvas, routeRect, content, mapSnapshot, isTransparent)
             cursorY = routeRect.bottom + ROUTE_BOTTOM_GAP
-        } else {
+        } else if (storyPlan == null) {
             cursorY += height * CENTER_OFFSET_NO_ROUTE_RATIO
         }
 
         cursorY = drawHeroPace(canvas, cursorY, content, labels.paceLabel, isTransparent)
         cursorY += HERO_BOTTOM_GAP
         cursorY = drawKpiGrid(canvas, cursorY, content, labels, isTransparent)
-
-        if (content.visibleRunningSplits.isNotEmpty()) {
-            drawRunningSplits(canvas, cursorY + SPLITS_TOP_GAP, content, labels, isTransparent)
-        }
+        ShareCardSplitsRenderer.drawSplitsSection(
+            canvas = canvas,
+            topY = cursorY + SPLITS_TOP_GAP,
+            content = content,
+            storyPlan = storyPlan,
+            splitLabels = labels.splits,
+            isTransparent = isTransparent
+        )
         return bitmap
+    }
+
+    private fun resolveStoryPlan(content: ShareCardContent): StoryLayoutPlan? {
+        if (content.aspectRatio != ShareCardAspectRatio.STORY_9_16) return null
+        val kpiRowCount = if (
+            content.metrics.totalStepsText != null || content.metrics.runningCadenceText != null
+        ) {
+            2
+        } else {
+            1
+        }
+        return ShareCardLayout.computeStoryLayout(
+            hasRoute = content.polylines.isNotEmpty(),
+            kpiRowCount = kpiRowCount,
+            availableSplitsCount = content.visibleRunningSplits.size,
+            domainOverflowCount = content.overflowRunningSplitCount
+        )
     }
 
     private fun drawBackground(canvas: Canvas, height: Float) {
@@ -237,10 +248,7 @@ internal object ShareCardRenderer {
         drawNormalizedPolylines(canvas, innerRect, content.polylines, isTransparent)
     }
 
-    private fun computeRouteHeight(content: ShareCardContent): Float {
-        if (content.aspectRatio == ShareCardAspectRatio.STORY_9_16) {
-            return ROUTE_HEIGHT_STORY
-        }
+    private fun computePostRouteHeight(content: ShareCardContent): Float {
         val hasSecondKpiRow = content.metrics.totalStepsText != null ||
             content.metrics.runningCadenceText != null
         val hasSplits = content.visibleRunningSplits.isNotEmpty()
@@ -532,47 +540,6 @@ internal object ShareCardRenderer {
         val centerX = rect.centerX()
         canvas.drawText(value, centerX, rect.top + KPI_VALUE_OFFSET, valuePaint)
         canvas.drawText(label, centerX, rect.top + KPI_LABEL_OFFSET, labelPaint)
-    }
-
-    private fun drawRunningSplits(
-        canvas: Canvas,
-        topY: Float,
-        content: ShareCardContent,
-        labels: ShareCardLabels,
-        isTransparent: Boolean
-    ) {
-        val chips = buildList {
-            content.visibleRunningSplits.forEach { split ->
-                add(labels.splitChipFormatter(split.runningSequenceNumber, split.paceText))
-            }
-            if (content.overflowRunningSplitCount > 0) {
-                add(labels.splitOverflowFormatter(content.overflowRunningSplitCount))
-            }
-        }
-        val availableWidth = CARD_WIDTH_PX - HORIZONTAL_PADDING * HALF_DIVISOR
-        val chipWidth = (availableWidth - SPLIT_GAP * (SPLIT_COLUMNS - 1)) / SPLIT_COLUMNS
-        val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE }
-        val chipTextPaint = createTextPaint(
-            size = SPLIT_TEXT_SIZE,
-            color = COLOR_TEXT_PRIMARY,
-            bold = true,
-            shadow = isTransparent
-        ).apply {
-            textAlign = Paint.Align.CENTER
-        }
-
-        chips.forEachIndexed { index, text ->
-            val row = index / SPLIT_COLUMNS
-            val col = index % SPLIT_COLUMNS
-            val left = HORIZONTAL_PADDING + col * (chipWidth + SPLIT_GAP)
-            val top = topY + row * (SPLIT_ROW_HEIGHT + SPLIT_GAP)
-            val rect = RectF(left, top, left + chipWidth, top + SPLIT_ROW_HEIGHT)
-            if (!isTransparent) {
-                canvas.drawRoundRect(rect, CHIP_CORNER_RADIUS, CHIP_CORNER_RADIUS, chipBgPaint)
-            }
-            val baseline = rect.centerY() + SPLIT_TEXT_SIZE * TEXT_VERTICAL_CENTER_BIAS
-            canvas.drawText(text, rect.centerX(), baseline, chipTextPaint)
-        }
     }
 
     private fun createTextPaint(size: Float, color: Int, bold: Boolean, shadow: Boolean): Paint =
