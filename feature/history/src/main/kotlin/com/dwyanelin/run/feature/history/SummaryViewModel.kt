@@ -3,8 +3,10 @@ package com.dwyanelin.run.feature.history
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -110,6 +112,13 @@ public class SummaryViewModel @Inject constructor(
             totalWalkingTimeText = DurationFormatter.formatElapsed(
                 session.totalWalkingDurationMillis(referenceEnd)
             ),
+            totalStepsFormatted = if (session.totalSteps > 0) {
+                StepCountFormatter.format(session.totalSteps)
+            } else {
+                null
+            },
+            runningCadenceText = session.overallRunningCadence(referenceEnd)?.format()
+                ?: Cadence.PLACEHOLDER,
             polylines = polylines,
             allPoints = allPoints,
             segments = segmentRows

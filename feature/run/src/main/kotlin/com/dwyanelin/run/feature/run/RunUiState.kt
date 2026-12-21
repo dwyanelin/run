@@ -36,6 +36,8 @@ public data class RunUiState(
     val instantRollingPaceDisplay: String = Pace.PLACEHOLDER_WITH_UNIT,
     val totalDistanceKilometersDisplay: String = "0.00",
     val totalElapsedDisplay: String = "00:00",
+    val totalStepsDisplay: String? = null,
+    val isNextSegmentOnCooldown: Boolean = false,
     val polylines: List<SegmentPolylineUiModel> = emptyList(),
     val segments: List<SegmentItemUiModel> = emptyList(),
     val showPermissionRationale: Boolean = false,
@@ -61,6 +63,8 @@ public sealed interface RunUiIntent {
     public object OnMapPannedByGesture : RunUiIntent
 
     public object OnRecenterMapClicked : RunUiIntent
+
+    public object OnNextSegmentClicked : RunUiIntent
 
     public object OnLongPressStopConfirmed : RunUiIntent
 

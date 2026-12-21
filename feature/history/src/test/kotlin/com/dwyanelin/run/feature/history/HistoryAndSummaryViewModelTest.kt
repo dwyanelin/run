@@ -69,7 +69,8 @@ class HistoryAndSummaryViewModelTest {
             startTimeMillis = 1_700_000_000_000L,
             endTimeMillis = 1_700_000_390_000L,
             points = listOf(p0, p1),
-            distance = Distance.ofKilometers(1.0)
+            distance = Distance.ofKilometers(1.0),
+            stepCount = 1_170
         )
         val walkSeg = WorkoutSegment(
             id = "walk-1",
@@ -79,7 +80,8 @@ class HistoryAndSummaryViewModelTest {
             startTimeMillis = 1_700_000_390_000L,
             endTimeMillis = 1_700_000_690_000L,
             points = listOf(p1, p2),
-            distance = Distance.ofKilometers(0.5)
+            distance = Distance.ofKilometers(0.5),
+            stepCount = 500
         )
         return WorkoutSession(
             id = "session-1",
@@ -152,6 +154,8 @@ class HistoryAndSummaryViewModelTest {
             assertEquals("1.00 km", state.totalRunningDistanceText)
             assertEquals("6'30\"/km", state.overallRunningPaceText)
             assertEquals("05:00", state.totalWalkingTimeText)
+            assertEquals("1,670", state.totalStepsFormatted)
+            assertEquals("180 spm", state.runningCadenceText)
             assertEquals(2, state.polylines.size)
             assertEquals(2, state.segments.size)
 

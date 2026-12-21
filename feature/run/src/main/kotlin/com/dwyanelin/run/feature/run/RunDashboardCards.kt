@@ -21,13 +21,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +63,7 @@ import com.dwyanelin.run.core.domain.model.SegmentType
 internal fun RunTopOverlayBar(
     gpsReadiness: GpsReadiness,
     isWorkoutActive: Boolean,
+    totalStepsDisplay: String?,
     onNavigateToHistory: () -> Unit,
     onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -126,6 +132,30 @@ internal fun RunTopOverlayBar(
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
+                }
+            }
+        } else if (totalStepsDisplay != null) {
+            Surface(
+                color = PureRunSurface.copy(alpha = 0.90f),
+                shape = CircleShape
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
+                        contentDescription = null,
+                        tint = PureRunRunningAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.run_steps_pill, totalStepsDisplay),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
                 }
             }
         }
@@ -228,10 +258,12 @@ private fun PermissionRationaleCard(onRetryClicked: () -> Unit, onOpenSettingsCl
 internal fun ActiveWorkoutBottomPanel(
     state: RunUiState,
     onToggleSegmentSheet: () -> Unit,
+    onNextSegmentClicked: () -> Unit,
     onLongPressStopConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isRunningMode = state.currentMode == SegmentType.RUNNING
+    val haptic = LocalHapticFeedback.current
     val modeLabel = if (isRunningMode) {
         stringResource(R.string.run_mode_running, state.currentSegmentNumber)
     } else {
@@ -304,11 +336,51 @@ internal fun ActiveWorkoutBottomPanel(
             }
 
             Spacer(modifier = Modifier.height(18.dp))
-            LongPressStopButton(
-                label = stringResource(R.string.run_cta_long_press_stop),
-                hintText = stringResource(R.string.run_stop_hold_hint),
-                onStopConfirmed = onLongPressStopConfirmed
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                FilledTonalButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onNextSegmentClicked()
+                    },
+                    enabled = !state.isNextSegmentOnCooldown,
+                    modifier = Modifier
+                        .weight(0.42f)
+                        .height(56.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = PureRunSurfaceContainer,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = PureRunSurfaceContainer.copy(alpha = 0.50f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            .copy(alpha = 0.60f)
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Flag,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.run_cta_next_segment),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
+
+                LongPressStopButton(
+                    label = stringResource(R.string.run_cta_long_press_stop),
+                    hintText = stringResource(R.string.run_stop_hold_hint),
+                    onStopConfirmed = onLongPressStopConfirmed,
+                    modifier = Modifier.weight(0.58f)
+                )
+            }
         }
     }
 }

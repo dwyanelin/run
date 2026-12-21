@@ -48,6 +48,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -378,6 +379,25 @@ private fun SummaryKpiCard(state: SummaryUiState) {
             SummaryKpiTile(
                 label = stringResource(R.string.summary_kpi_walking_time),
                 value = state.totalWalkingTimeText,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        val stepsDisplay = state.totalStepsFormatted?.let { formatted ->
+            stringResource(R.string.summary_steps_value, formatted)
+        } ?: Cadence.PLACEHOLDER
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_total_steps),
+                value = stepsDisplay,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryKpiTile(
+                label = stringResource(R.string.summary_kpi_running_cadence),
+                value = state.runningCadenceText,
                 modifier = Modifier.weight(1f)
             )
         }

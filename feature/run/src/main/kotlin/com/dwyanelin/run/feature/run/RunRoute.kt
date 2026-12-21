@@ -87,6 +87,7 @@ public fun RunRoute(
         onToggleSegmentSheet = { viewModel.onIntent(RunUiIntent.OnToggleSegmentSheet) },
         onMapPannedByGesture = { viewModel.onIntent(RunUiIntent.OnMapPannedByGesture) },
         onRecenterClicked = { viewModel.onIntent(RunUiIntent.OnRecenterMapClicked) },
+        onNextSegmentClicked = { viewModel.onIntent(RunUiIntent.OnNextSegmentClicked) },
         onLongPressStopConfirmed = { viewModel.onIntent(RunUiIntent.OnLongPressStopConfirmed) },
         modifier = modifier
     )
@@ -104,6 +105,7 @@ public fun RunDashboardScreen(
     onToggleSegmentSheet: () -> Unit,
     onMapPannedByGesture: () -> Unit,
     onRecenterClicked: () -> Unit,
+    onNextSegmentClicked: () -> Unit,
     onLongPressStopConfirmed: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -130,6 +132,7 @@ public fun RunDashboardScreen(
             RunTopOverlayBar(
                 gpsReadiness = state.gpsReadiness,
                 isWorkoutActive = state.isWorkoutActive,
+                totalStepsDisplay = state.totalStepsDisplay,
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToSettings = onNavigateToSettings,
                 modifier = Modifier.align(Alignment.TopCenter)
@@ -140,6 +143,7 @@ public fun RunDashboardScreen(
             ActiveWorkoutBottomPanel(
                 state = state,
                 onToggleSegmentSheet = onToggleSegmentSheet,
+                onNextSegmentClicked = onNextSegmentClicked,
                 onLongPressStopConfirmed = onLongPressStopConfirmed
             )
         } else {
@@ -167,12 +171,14 @@ private fun requiredRuntimePermissions(): Array<String> =
         arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.ACCESS_COARSE_LOCATION,
-            Manifest.permission.POST_NOTIFICATIONS
+            Manifest.permission.POST_NOTIFICATIONS,
+            Manifest.permission.ACTIVITY_RECOGNITION
         )
     } else {
         arrayOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACTIVITY_RECOGNITION
         )
     }
 

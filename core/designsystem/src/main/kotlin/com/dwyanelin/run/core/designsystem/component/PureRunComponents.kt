@@ -141,7 +141,7 @@ public fun LongPressStopButton(
     hintText: String,
     onStopConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
-    holdDurationMillis: Int = 1200
+    holdDurationMillis: Int = 1000
 ) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -207,7 +207,8 @@ public fun LongPressStopButton(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
             )
         }
         if (showBriefTapHint) {
