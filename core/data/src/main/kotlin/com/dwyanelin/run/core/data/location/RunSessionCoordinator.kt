@@ -63,6 +63,12 @@ public class RunSessionCoordinator @Inject constructor(
     private var tickerJob: Job? = null
     private var lastCheckpointMillis: Long = 0L
 
+    init {
+        if (locationStream.hasLocationPermission()) {
+            prefetchLastKnownLocation()
+        }
+    }
+
     override fun onPermissionsChanged(granted: Boolean) {
         if (!granted) {
             mutableSnapshot.value = ActiveRunSnapshot(
@@ -73,6 +79,10 @@ public class RunSessionCoordinator @Inject constructor(
             )
             return
         }
+        prefetchLastKnownLocation()
+    }
+
+    private fun prefetchLastKnownLocation() {
         appScope.launch {
             val lastKnown = locationStream.getLastKnownLocation()
             mutex.withLock {
