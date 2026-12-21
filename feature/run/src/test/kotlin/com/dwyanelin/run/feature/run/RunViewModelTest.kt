@@ -41,6 +41,7 @@ class RunViewModelTest {
 
         var recoverCount: Int = 0
         var startCount: Int = 0
+        var manualSplitCount: Int = 0
         var stopReturnId: String? = "completed-session-99"
 
         override fun onPermissionsChanged(granted: Boolean) {
@@ -58,6 +59,11 @@ class RunViewModelTest {
 
         override suspend fun startRun() {
             startCount += 1
+        }
+
+        override suspend fun manualNextSegment(): Boolean {
+            manualSplitCount += 1
+            return true
         }
 
         override suspend fun stopRun(): String? {

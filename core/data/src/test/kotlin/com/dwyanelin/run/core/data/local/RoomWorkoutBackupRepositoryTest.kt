@@ -59,7 +59,8 @@ class RoomWorkoutBackupRepositoryTest {
                     GeoPoint(25.033001, 121.565401, 3.5f, 3.1f, 1_765_000_000_000L),
                     GeoPoint(25.034200, 121.565401, 4.0f, null, 1_765_000_600_000L)
                 ),
-                distance = Distance.ofMeters(133.42)
+                distance = Distance.ofMeters(133.42),
+                stepCount = 1_800
             ),
             WorkoutSegment(
                 id = "seg-walk-1",
@@ -72,7 +73,8 @@ class RoomWorkoutBackupRepositoryTest {
                     GeoPoint(25.034200, 121.565401, 4.5f, 1.4f, 1_765_000_600_000L),
                     GeoPoint(25.034700, 121.565900, 5.0f, 1.3f, 1_765_001_200_000L)
                 ),
-                distance = Distance.ofMeters(74.88)
+                distance = Distance.ofMeters(74.88),
+                stepCount = 650
             )
         )
     )
@@ -115,5 +117,41 @@ class RoomWorkoutBackupRepositoryTest {
             """{"schemaVersion":99,"workouts":[]}"""
         )
         assertTrue(unsupportedSchema is WorkoutBackupImportResult.Failed)
+    }
+
+    @Test
+    fun importsLegacyV1BackupWithoutStepCountFieldAsZeroSteps() = runTest {
+        val legacyV1Json = """
+            {
+              "app": "PureRun",
+              "schemaVersion": 1,
+              "exportedAtMillis": 1765884950000,
+              "workouts": [
+                {
+                  "id": "legacy-v1-workout",
+                  "startTimeMillis": 1765000000000,
+                  "endTimeMillis": 1765000600000,
+                  "segments": [
+                    {
+                      "id": "legacy-seg-1",
+                      "orderIndex": 0,
+                      "type": "RUNNING",
+                      "sequenceNumberForType": 1,
+                      "startTimeMillis": 1765000000000,
+                      "endTimeMillis": 1765000600000,
+                      "distanceMeters": 1000.0,
+                      "points": []
+                    }
+                  ]
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = backupRepo.importWorkoutsFromJson(legacyV1Json)
+        assertEquals(WorkoutBackupImportResult.Success(1, 0), result)
+
+        val restored = workoutRepo.getSessionById("legacy-v1-workout")
+        assertEquals(0, restored?.totalSteps)
     }
 }

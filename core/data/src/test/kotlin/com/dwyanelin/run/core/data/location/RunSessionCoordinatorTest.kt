@@ -4,11 +4,13 @@ import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.GpsReadiness
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.StepDelta
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.Clock
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.IdGenerator
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -38,6 +41,18 @@ class RunSessionCoordinatorTest {
         override suspend fun getLastKnownLocation(): GeoPoint? = lastKnown
 
         override fun observeLocations(): Flow<GeoPoint> = locations
+    }
+
+    private class FakeStepStream : StepStream {
+        var permissionGranted: Boolean = true
+        var sensorAvailable: Boolean = true
+        val stepDeltas = MutableSharedFlow<StepDelta>(extraBufferCapacity = 32)
+
+        override fun hasStepPermission(): Boolean = permissionGranted
+
+        override fun isStepSensorAvailable(): Boolean = sensorAvailable
+
+        override fun observeStepDeltas(): Flow<StepDelta> = stepDeltas
     }
 
     private class FakeWorkoutRepository : WorkoutRepository {
@@ -99,7 +114,7 @@ class RunSessionCoordinatorTest {
         GeoPoint(25.0 + (northMeters / 111_195.0), 121.5, 4.0f, null, timeMillis)
 
     @Test
-    fun `manages permissions active workout checkpoints and process recovery`() = runTest {
+    fun `manages permissions steps manual split checkpoints and process recovery`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val appScope = TestScope(dispatcher)
         var nowMillis = 1_000L
@@ -111,21 +126,23 @@ class RunSessionCoordinatorTest {
         }
 
         val locationStream = FakeLocationStream()
+        val stepStream = FakeStepStream()
         val workoutRepo = FakeWorkoutRepository()
         val configRepo = FakeConfigRepository()
         val bridge = FakeServiceBridge()
-
         val coordinator = RunSessionCoordinator(
-            locationStream = locationStream,
-            workoutRepository = workoutRepo,
-            detectionConfigRepository = configRepo,
-            serviceBridge = bridge,
-            clock = clock,
-            idGenerator = idGen,
-            appScope = appScope
+            locationStream,
+            stepStream,
+            workoutRepo,
+            configRepo,
+            bridge,
+            clock,
+            idGen,
+            appScope
         )
 
         assertEquals(GpsReadiness.PERMISSION_REQUIRED, coordinator.snapshot.value.gpsReadiness)
+        assertFalse(coordinator.manualNextSegment())
 
         locationStream.permissionGranted = true
         locationStream.lastKnown = point(0.0, 1_000L)
@@ -136,48 +153,52 @@ class RunSessionCoordinatorTest {
         coordinator.startRun()
         appScope.runCurrent()
         assertEquals(1, bridge.startCount)
-        assertNotNull(coordinator.snapshot.value.activeSession)
+        assertEquals(0, coordinator.snapshot.value.liveMetrics?.totalSteps)
 
-        // Emit 8s of running samples to trigger >= 5s checkpoint
         var dist = 0.0
         repeat(8) {
             nowMillis += 1_000L
             dist += 2.6
             locationStream.locations.emit(point(dist, nowMillis))
+            stepStream.stepDeltas.emit(StepDelta(3, nowMillis))
             appScope.advanceTimeBy(1_000L)
             appScope.runCurrent()
         }
         assertTrue(workoutRepo.upsertCount >= 2)
-        assertEquals(
-            SegmentType.RUNNING,
-            coordinator.snapshot.value.liveMetrics?.currentMode
-        )
+        assertEquals(24, coordinator.snapshot.value.liveMetrics?.totalSteps)
+        assertEquals(SegmentType.RUNNING, coordinator.snapshot.value.liveMetrics?.currentMode)
 
-        // Simulate crash recovery into a second coordinator before stopping
-        val recoveredCoordinator = RunSessionCoordinator(
-            locationStream = locationStream,
-            workoutRepository = workoutRepo,
-            detectionConfigRepository = configRepo,
-            serviceBridge = bridge,
-            clock = clock,
-            idGenerator = idGen,
-            appScope = appScope
+        val upsertsBeforeManualSplit = workoutRepo.upsertCount
+        assertTrue(coordinator.manualNextSegment())
+        assertEquals(upsertsBeforeManualSplit + 1, workoutRepo.upsertCount)
+        assertEquals(2, coordinator.snapshot.value.activeSession?.segments?.size)
+        assertEquals(2, coordinator.snapshot.value.liveMetrics?.currentSegmentLabelNumber)
+        assertFalse(coordinator.manualNextSegment())
+
+        stepStream.permissionGranted = false
+        val recovered = RunSessionCoordinator(
+            locationStream,
+            stepStream,
+            workoutRepo,
+            configRepo,
+            bridge,
+            clock,
+            idGen,
+            appScope
         )
-        recoveredCoordinator.recoverActiveSessionIfAny()
+        recovered.recoverActiveSessionIfAny()
         appScope.runCurrent()
-        assertNotNull(recoveredCoordinator.snapshot.value.activeSession)
+        assertNotNull(recovered.snapshot.value.activeSession)
+        assertNull(recovered.snapshot.value.liveMetrics?.totalSteps)
         assertEquals(2, bridge.startCount)
 
         nowMillis += 1_000L
-        val completedId = recoveredCoordinator.stopRun()
+        val completedId = recovered.stopRun()
         assertNotNull(completedId)
-        assertNull(recoveredCoordinator.snapshot.value.activeSession)
+        assertNull(recovered.snapshot.value.activeSession)
         assertEquals(1, bridge.stopCount)
-        val savedCompleted = workoutRepo.getSessionById(completedId!!)
-        assertNotNull(savedCompleted)
-        assertTrue(!savedCompleted!!.isActive)
+        assertEquals(24, workoutRepo.getSessionById(completedId!!)!!.totalSteps)
 
-        // Stop active jobs on first coordinator cleanly as well
         coordinator.stopRun()
     }
 }

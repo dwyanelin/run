@@ -57,7 +57,8 @@ class RoomWorkoutRepositoryTest {
             startTimeMillis = 1_000L,
             endTimeMillis = null,
             points = initialPoints,
-            distance = WorkoutSegment.calculatePolylineDistance(initialPoints)
+            distance = WorkoutSegment.calculatePolylineDistance(initialPoints),
+            stepCount = 42
         )
         val activeSession = WorkoutSession(
             id = "session-1",
@@ -72,10 +73,11 @@ class RoomWorkoutRepositoryTest {
         val loadedActive = repository.getActiveSession()
         assertNotNull(loadedActive)
         assertEquals(3, loadedActive!!.currentSegment.points.size)
+        assertEquals(42, loadedActive.totalSteps)
 
         val retainedPoints = listOf(p0, p1)
         val movedPoints = listOf(p1, p2)
-        val finalizedRun1 = activeRun1.finalizeWithPoints(retainedPoints, 11_000L)
+        val finalizedRun1 = activeRun1.finalizeWithPoints(retainedPoints, 11_000L, 30)
         val activeWalk1 = WorkoutSegment(
             id = "seg-walk-1",
             orderIndex = 1,
@@ -84,7 +86,8 @@ class RoomWorkoutRepositoryTest {
             startTimeMillis = 11_000L,
             endTimeMillis = null,
             points = movedPoints,
-            distance = WorkoutSegment.calculatePolylineDistance(movedPoints)
+            distance = WorkoutSegment.calculatePolylineDistance(movedPoints),
+            stepCount = 12
         )
         val splitSession = WorkoutSession(
             id = "session-1",
@@ -97,7 +100,9 @@ class RoomWorkoutRepositoryTest {
         val reloadedSplit = repository.observeActiveSession().first()!!
         assertEquals(2, reloadedSplit.segments.size)
         assertEquals(retainedPoints, reloadedSplit.segments[0].points)
+        assertEquals(30, reloadedSplit.segments[0].stepCount)
         assertEquals(movedPoints, reloadedSplit.segments[1].points)
+        assertEquals(12, reloadedSplit.segments[1].stepCount)
     }
 
     @Test
