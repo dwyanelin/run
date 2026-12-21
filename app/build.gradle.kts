@@ -32,6 +32,10 @@ val localSigningEnv: Map<String, String> = run {
 fun signingValue(key: String): String? = System.getenv(key)?.takeIf { it.isNotBlank() }
     ?: localSigningEnv[key]?.takeIf { it.isNotBlank() }
 
+val resolvedVersionBase: String =
+    project.findProperty("purerun.versionBase")?.toString()?.takeIf { it.isNotBlank() }
+        ?: "2.0"
+
 val resolvedVersionCode: Int =
     (project.findProperty("versionCode")?.toString() ?: System.getenv("PURERUN_VERSION_CODE"))
         ?.toIntOrNull()
@@ -40,7 +44,7 @@ val resolvedVersionCode: Int =
 val resolvedVersionName: String =
     (project.findProperty("versionName")?.toString() ?: System.getenv("PURERUN_VERSION_NAME"))
         ?.takeIf { it.isNotBlank() }
-        ?: "1.0.$resolvedVersionCode"
+        ?: "$resolvedVersionBase.$resolvedVersionCode"
 
 val resolvedMapsApiKey: String =
     System.getenv("MAPS_API_KEY")?.takeIf { it.isNotBlank() }
