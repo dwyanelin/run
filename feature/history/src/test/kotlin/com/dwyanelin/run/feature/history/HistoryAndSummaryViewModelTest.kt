@@ -5,6 +5,8 @@ import app.cash.turbine.test
 import com.dwyanelin.run.core.domain.model.Distance
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
+import com.dwyanelin.run.core.domain.model.ShareCardStyle
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
@@ -172,5 +174,66 @@ class HistoryAndSummaryViewModelTest {
             )
             runCurrent()
             assertTrue(missingVm.uiState.value.notFound)
+        }
+
+    @Test
+    fun `summary viewmodel manages share sheet config styles aspect ratios and splits toggle`() =
+        runTest {
+            val base = sampleSession()
+            val run2 = WorkoutSegment(
+                id = "run-2",
+                orderIndex = 2,
+                type = SegmentType.RUNNING,
+                sequenceNumberForType = 2,
+                startTimeMillis = 1_700_000_690_000L,
+                endTimeMillis = 1_700_001_050_000L,
+                points = listOf(
+                    GeoPoint(25.0465, 121.5654, 4f, 2.8f, 1_700_000_690_000L),
+                    GeoPoint(25.0555, 121.5654, 4f, 2.8f, 1_700_001_050_000L)
+                ),
+                distance = Distance.ofKilometers(1.0),
+                stepCount = 1_080
+            )
+            val intervalSession = WorkoutSession(
+                id = "interval-1",
+                startTimeMillis = base.startTimeMillis,
+                endTimeMillis = 1_700_001_050_000L,
+                segments = base.segments + run2
+            )
+            val repo = FakeWorkoutRepository(listOf(intervalSession))
+            val vm = SummaryViewModel(
+                SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "interval-1")),
+                repo
+            )
+            runCurrent()
+
+            assertEquals(2, vm.uiState.value.runningSegmentCount)
+            assertFalse(vm.uiState.value.isShareSheetVisible)
+
+            vm.onOpenShareSheet()
+            val opened = vm.uiState.value
+            assertTrue(opened.isShareSheetVisible)
+            assertEquals(ShareCardAspectRatio.POST_4_5, opened.shareConfig.aspectRatio)
+            assertEquals(ShareCardStyle.PURE_ROUTE, opened.shareConfig.style)
+            assertTrue(opened.shareConfig.showRunningSplits)
+            assertEquals(2, opened.shareCardContent?.visibleRunningSplits?.size)
+
+            vm.onSelectShareAspectRatio(ShareCardAspectRatio.STORY_9_16)
+            assertEquals(ShareCardAspectRatio.STORY_9_16, vm.uiState.value.shareConfig.aspectRatio)
+
+            // Transparent sticker defaults splits off for clean photo overlay
+            vm.onSelectShareStyle(ShareCardStyle.TRANSPARENT_STICKER)
+            assertEquals(ShareCardStyle.TRANSPARENT_STICKER, vm.uiState.value.shareConfig.style)
+            assertFalse(vm.uiState.value.shareConfig.showRunningSplits)
+            assertTrue(vm.uiState.value.shareCardContent!!.visibleRunningSplits.isEmpty())
+
+            // User can still explicitly toggle splits back on or switch to dark map
+            vm.onSelectShareStyle(ShareCardStyle.DARK_MAP)
+            vm.onToggleShareRunningSplits(true)
+            assertEquals(ShareCardStyle.DARK_MAP, vm.uiState.value.shareConfig.style)
+            assertEquals(2, vm.uiState.value.shareCardContent?.visibleRunningSplits?.size)
+
+            vm.onDismissShareSheet()
+            assertFalse(vm.uiState.value.isShareSheetVisible)
         }
 }
