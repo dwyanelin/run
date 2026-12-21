@@ -2,6 +2,8 @@ package com.dwyanelin.run.feature.history
 
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.ShareCardConfig
+import com.dwyanelin.run.core.domain.model.ShareCardContent
 
 public data class HistoryListItemUiModel(
     val sessionId: String,
@@ -52,6 +54,10 @@ public data class SummaryUiState(
     val polylines: List<SummaryPolylineUiModel> = emptyList(),
     val allPoints: List<SummaryCoordinate> = emptyList(),
     val segments: List<SummarySegmentUiModel> = emptyList(),
+    val runningSegmentCount: Int = 0,
+    val isShareSheetVisible: Boolean = false,
+    val shareConfig: ShareCardConfig = ShareCardConfig.defaultFor(0),
+    val shareCardContent: ShareCardContent? = null,
     val showDeleteConfirmation: Boolean = false,
     val isDeleted: Boolean = false
 )
