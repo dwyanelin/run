@@ -1,5 +1,6 @@
 package com.dwyanelin.run.feature.history
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +18,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,10 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,7 +56,9 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.ShareCardStyle
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.GoogleMap as GmsGoogleMap
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
@@ -58,10 +66,15 @@ import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.RoundCap
 import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapEffect
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val DefaultSummaryLatLng = LatLng(25.0330, 121.5654)
 private const val SINGLE_POINT_ZOOM = 16.5f
@@ -75,6 +88,17 @@ public fun SummaryRoute(
     viewModel: SummaryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var googleMapRef by remember { mutableStateOf<GmsGoogleMap?>(null) }
+    var mapSnapshot by remember { mutableStateOf<Bitmap?>(null) }
+    var isExporting by remember { mutableStateOf(false) }
+
+    val chooserTitle = stringResource(R.string.share_chooser_title)
+    val savedSuccessMsg = stringResource(R.string.share_saved_gallery_success)
+    val savedFailedMsg = stringResource(R.string.share_saved_gallery_failed)
+    val shareFailedMsg = stringResource(R.string.share_dispatch_failed)
 
     LaunchedEffect(state.isDeleted) {
         if (state.isDeleted) {
@@ -82,14 +106,85 @@ public fun SummaryRoute(
         }
     }
 
+    val openShareSheetWithSnapshot = {
+        googleMapRef?.snapshot { captured ->
+            if (captured != null) {
+                mapSnapshot = captured
+            }
+        }
+        viewModel.onOpenShareSheet()
+    }
+
+    val exportFileName = "purerun-${state.sessionId.ifBlank { "workout" }}.png"
+
     SummaryScreen(
         state = state,
+        snackbarHostState = snackbarHostState,
         onBack = onBack,
+        onOpenShareSheet = openShareSheetWithSnapshot,
         onRequestDelete = viewModel::onRequestDelete,
         onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
         onConfirmDelete = viewModel::onConfirmDelete,
+        onMapReady = { map -> googleMapRef = map },
         modifier = modifier
     )
+
+    val shareContent = state.shareCardContent
+    if (state.isShareSheetVisible && shareContent != null) {
+        SharePreviewBottomSheet(
+            content = shareContent,
+            config = state.shareConfig,
+            dateTimeText = state.dateTimeText,
+            runningSegmentCount = state.runningSegmentCount,
+            mapSnapshot = mapSnapshot,
+            isExporting = isExporting,
+            onSelectAspectRatio = viewModel::onSelectShareAspectRatio,
+            onSelectStyle = { style ->
+                if (style == ShareCardStyle.DARK_MAP && mapSnapshot == null) {
+                    googleMapRef?.snapshot { captured ->
+                        if (captured != null) {
+                            mapSnapshot = captured
+                        }
+                    }
+                }
+                viewModel.onSelectShareStyle(style)
+            },
+            onToggleRunningSplits = viewModel::onToggleShareRunningSplits,
+            onShareBitmap = { bitmap ->
+                scope.launch {
+                    isExporting = true
+                    val ok = withContext(Dispatchers.IO) {
+                        ShareImageExporter.sharePng(
+                            context = context,
+                            bitmap = bitmap,
+                            fileName = exportFileName,
+                            chooserTitle = chooserTitle
+                        )
+                    }
+                    isExporting = false
+                    if (!ok) {
+                        snackbarHostState.showSnackbar(shareFailedMsg)
+                    }
+                }
+            },
+            onSaveBitmap = { bitmap ->
+                scope.launch {
+                    isExporting = true
+                    val saved = withContext(Dispatchers.IO) {
+                        ShareImageExporter.savePngToGallery(
+                            context = context,
+                            bitmap = bitmap,
+                            fileName = exportFileName
+                        )
+                    }
+                    isExporting = false
+                    viewModel.onDismissShareSheet()
+                    snackbarHostState.showSnackbar(if (saved) savedSuccessMsg else savedFailedMsg)
+                }
+            },
+            onDismiss = viewModel::onDismissShareSheet
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,10 +192,13 @@ public fun SummaryRoute(
 public fun SummaryScreen(
     state: SummaryUiState,
     onBack: () -> Unit,
+    onOpenShareSheet: () -> Unit,
     onRequestDelete: () -> Unit,
     onDismissDeleteDialog: () -> Unit,
     onConfirmDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onMapReady: (GmsGoogleMap) -> Unit = {}
 ) {
     if (state.showDeleteConfirmation) {
         DeleteWorkoutConfirmationDialog(
@@ -112,6 +210,7 @@ public fun SummaryScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = PureRunBackground,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -136,6 +235,12 @@ public fun SummaryScreen(
                 },
                 actions = {
                     if (!state.isLoading && !state.notFound) {
+                        IconButton(onClick = onOpenShareSheet) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = stringResource(R.string.summary_share_action)
+                            )
+                        }
                         IconButton(onClick = onRequestDelete) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
@@ -183,6 +288,7 @@ public fun SummaryScreen(
             else -> {
                 SummaryBody(
                     state = state,
+                    onMapReady = onMapReady,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -193,7 +299,11 @@ public fun SummaryScreen(
 }
 
 @Composable
-private fun SummaryBody(state: SummaryUiState, modifier: Modifier = Modifier) {
+private fun SummaryBody(
+    state: SummaryUiState,
+    onMapReady: (GmsGoogleMap) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val rows = state.segments.map { seg ->
         val isRun = seg.type == SegmentType.RUNNING
         val label = if (isRun) {
@@ -220,7 +330,8 @@ private fun SummaryBody(state: SummaryUiState, modifier: Modifier = Modifier) {
         item(key = "summary_map") {
             SummaryRouteMapCard(
                 polylines = state.polylines,
-                allPoints = state.allPoints
+                allPoints = state.allPoints,
+                onMapReady = onMapReady
             )
         }
         item(key = "summary_kpis") {
@@ -240,10 +351,12 @@ private fun SummaryBody(state: SummaryUiState, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(MapsComposeExperimentalApi::class)
 @Composable
 private fun SummaryRouteMapCard(
     polylines: List<SummaryPolylineUiModel>,
-    allPoints: List<SummaryCoordinate>
+    allPoints: List<SummaryCoordinate>,
+    onMapReady: (GmsGoogleMap) -> Unit
 ) {
     val initialCenter = allPoints.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
         ?: DefaultSummaryLatLng
@@ -308,6 +421,9 @@ private fun SummaryRouteMapCard(
                 uiSettings = mapUiSettings,
                 onMapLoaded = { isMapLoaded = true }
             ) {
+                MapEffect(Unit) { map ->
+                    onMapReady(map)
+                }
                 for (line in polylines) {
                     val color = when (line.type) {
                         SegmentType.RUNNING -> PureRunRunningAccent

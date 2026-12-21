@@ -6,9 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.SegmentType
+import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
+import com.dwyanelin.run.core.domain.model.ShareCardConfig
+import com.dwyanelin.run.core.domain.model.ShareCardStyle
 import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
+import com.dwyanelin.run.core.domain.service.ShareCardContentBuilder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,12 +28,82 @@ public class SummaryViewModel @Inject constructor(
     private val workoutRepository: WorkoutRepository
 ) : ViewModel() {
     private val sessionId: String = savedStateHandle[ARG_SESSION_ID] ?: ""
+    private val shareCardContentBuilder: ShareCardContentBuilder = ShareCardContentBuilder()
+    private var loadedSession: WorkoutSession? = null
 
     private val mutableUiState = MutableStateFlow(SummaryUiState(isLoading = true))
     public val uiState: StateFlow<SummaryUiState> = mutableUiState.asStateFlow()
 
     init {
         loadSession()
+    }
+
+    public fun onOpenShareSheet() {
+        val session = loadedSession ?: return
+        val runningCount = session.segments.count { it.type == SegmentType.RUNNING }
+        val defaultConfig = ShareCardConfig.defaultFor(runningCount)
+        val referenceEnd = session.endTimeMillis ?: session.startTimeMillis
+        val content = shareCardContentBuilder.build(session, defaultConfig, referenceEnd)
+        mutableUiState.update {
+            it.copy(
+                isShareSheetVisible = true,
+                shareConfig = defaultConfig,
+                shareCardContent = content
+            )
+        }
+    }
+
+    public fun onDismissShareSheet() {
+        mutableUiState.update { it.copy(isShareSheetVisible = false) }
+    }
+
+    public fun onSelectShareAspectRatio(aspectRatio: ShareCardAspectRatio) {
+        val current = mutableUiState.value.shareConfig
+        updateShareConfig(
+            ShareCardConfig(
+                aspectRatio = aspectRatio,
+                style = current.style,
+                showRunningSplits = current.showRunningSplits
+            )
+        )
+    }
+
+    public fun onSelectShareStyle(style: ShareCardStyle) {
+        val current = mutableUiState.value.shareConfig
+        val nextShowSplits = when (style) {
+            ShareCardStyle.TRANSPARENT_STICKER -> false
+            else -> current.showRunningSplits
+        }
+        updateShareConfig(
+            ShareCardConfig(
+                aspectRatio = current.aspectRatio,
+                style = style,
+                showRunningSplits = nextShowSplits
+            )
+        )
+    }
+
+    public fun onToggleShareRunningSplits(show: Boolean) {
+        val current = mutableUiState.value.shareConfig
+        updateShareConfig(
+            ShareCardConfig(
+                aspectRatio = current.aspectRatio,
+                style = current.style,
+                showRunningSplits = show
+            )
+        )
+    }
+
+    private fun updateShareConfig(nextConfig: ShareCardConfig) {
+        val session = loadedSession ?: return
+        val referenceEnd = session.endTimeMillis ?: session.startTimeMillis
+        val content = shareCardContentBuilder.build(session, nextConfig, referenceEnd)
+        mutableUiState.update {
+            it.copy(
+                shareConfig = nextConfig,
+                shareCardContent = content
+            )
+        }
     }
 
     public fun onRequestDelete() {
@@ -62,8 +137,10 @@ public class SummaryViewModel @Inject constructor(
         viewModelScope.launch {
             val loaded = workoutRepository.getSessionById(sessionId)
             if (loaded == null) {
+                loadedSession = null
                 mutableUiState.value = SummaryUiState(isLoading = false, notFound = true)
             } else {
+                loadedSession = loaded
                 mutableUiState.value = mapSessionToSummary(loaded)
             }
         }
@@ -121,7 +198,8 @@ public class SummaryViewModel @Inject constructor(
                 ?: Cadence.PLACEHOLDER,
             polylines = polylines,
             allPoints = allPoints,
-            segments = segmentRows
+            segments = segmentRows,
+            runningSegmentCount = session.segments.count { it.type == SegmentType.RUNNING }
         )
     }
 
