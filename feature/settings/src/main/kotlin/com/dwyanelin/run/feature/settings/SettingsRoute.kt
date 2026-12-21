@@ -55,6 +55,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
 import java.io.IOException
@@ -139,6 +140,19 @@ public fun SettingsRoute(
         onWalkToRunChanged = { viewModel.onIntent(SettingsUiIntent.OnWalkToRunChanged(it)) },
         onDebounceChanged = { viewModel.onIntent(SettingsUiIntent.OnDebounceSecondsChanged(it)) },
         onResetToDefault = { viewModel.onIntent(SettingsUiIntent.OnResetToDefault) },
+        onAutoLapOptionSelected = {
+            viewModel.onIntent(SettingsUiIntent.OnAutoLapOptionSelected(it))
+        },
+        onAudioCueEnabledChanged = {
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueEnabledChanged(it))
+        },
+        onAudioCueHeadsetOnlyChanged = {
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueHeadsetOnlyChanged(it))
+        },
+        onAudioCueModeTransitionsChanged = {
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueModeTransitionsChanged(it))
+        },
+        onTestAudioCueClicked = { viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked) },
         onExportBackupClicked = { viewModel.onIntent(SettingsUiIntent.OnExportBackupClicked) },
         onImportBackupClicked = {
             openDocumentLauncher.launch(arrayOf(MIME_TYPE_JSON, "text/plain", "*/*"))
@@ -164,7 +178,12 @@ public fun SettingsScreen(
     onImportBackupClicked: () -> Unit,
     onCheckUpdateClicked: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAutoLapOptionSelected: (AutoLapOption) -> Unit = {},
+    onAudioCueEnabledChanged: (Boolean) -> Unit = {},
+    onAudioCueHeadsetOnlyChanged: (Boolean) -> Unit = {},
+    onAudioCueModeTransitionsChanged: (Boolean) -> Unit = {},
+    onTestAudioCueClicked: () -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -202,6 +221,16 @@ public fun SettingsScreen(
                 onWalkToRunChanged = onWalkToRunChanged,
                 onDebounceChanged = onDebounceChanged,
                 onResetToDefault = onResetToDefault
+            )
+
+            RunAssistSettingsCard(
+                autoLapOption = state.autoLapOption,
+                audioCueConfig = state.audioCueConfig,
+                onSelectAutoLap = onAutoLapOptionSelected,
+                onAudioCueEnabledChanged = onAudioCueEnabledChanged,
+                onHeadsetOnlyChanged = onAudioCueHeadsetOnlyChanged,
+                onModeTransitionsChanged = onAudioCueModeTransitionsChanged,
+                onTestAudioCueClicked = onTestAudioCueClicked
             )
 
             LocalDataBackupCard(

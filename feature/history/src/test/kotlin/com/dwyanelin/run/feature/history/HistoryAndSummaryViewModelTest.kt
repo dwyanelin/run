@@ -10,6 +10,7 @@ import com.dwyanelin.run.core.domain.model.ShareCardStyle
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
+import com.dwyanelin.run.core.domain.service.TrackExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -240,5 +241,21 @@ class HistoryAndSummaryViewModelTest {
 
             vm.onDismissShareSheet()
             assertFalse(vm.uiState.value.isShareSheetVisible)
+
+            vm.onExportTrack(TrackExportFormat.GPX)
+            val gpxExport = vm.uiState.value.pendingTrackExport
+            assertEquals(TrackExportFormat.GPX, gpxExport?.format)
+            assertEquals("purerun-interval-1.gpx", gpxExport?.suggestedFileName)
+            assertTrue(gpxExport?.xmlContent?.contains("<gpx ") == true)
+            vm.onTrackExportLaunched()
+            assertNull(vm.uiState.value.pendingTrackExport)
+
+            vm.onExportTrack(TrackExportFormat.TCX)
+            val tcxExport = vm.uiState.value.pendingTrackExport
+            assertEquals(TrackExportFormat.TCX, tcxExport?.format)
+            assertEquals("purerun-interval-1.tcx", tcxExport?.suggestedFileName)
+            assertTrue(tcxExport?.xmlContent?.contains("<TrainingCenterDatabase") == true)
+            vm.onTrackExportLaunched()
+            assertNull(vm.uiState.value.pendingTrackExport)
         }
 }

@@ -1,11 +1,17 @@
 package com.dwyanelin.run.feature.settings
 
 import app.cash.turbine.test
+import com.dwyanelin.run.core.domain.model.AudioCueConfig
+import com.dwyanelin.run.core.domain.model.AudioCueEvent
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
+import com.dwyanelin.run.core.domain.model.RunAssistConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupExportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupImportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
+import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
+import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +50,30 @@ class SettingsViewModelTest {
         }
     }
 
+    private class FakeRunAssistConfigRepository : RunAssistConfigRepository {
+        val state = MutableStateFlow(RunAssistConfig.default())
+
+        override fun observeConfig(): Flow<RunAssistConfig> = state
+
+        override suspend fun getConfig(): RunAssistConfig = state.value
+
+        override suspend fun updateConfig(config: RunAssistConfig) {
+            state.value = config
+        }
+    }
+
+    private class FakeAudioCueSpeaker : AudioCueSpeaker {
+        var sampleSpeakCount: Int = 0
+        var lastSampleConfig: AudioCueConfig? = null
+
+        override fun speak(event: AudioCueEvent, config: AudioCueConfig) = Unit
+
+        override fun speakSample(config: AudioCueConfig) {
+            sampleSpeakCount += 1
+            lastSampleConfig = config
+        }
+    }
+
     private class FakeWorkoutBackupRepository : WorkoutBackupRepository {
         var nextExportResult: WorkoutBackupExportResult = WorkoutBackupExportResult.Empty
         var nextImportResult: WorkoutBackupImportResult = WorkoutBackupImportResult.Success(0, 0)
@@ -70,7 +100,12 @@ class SettingsViewModelTest {
     @Test
     fun `enforces hysteresis gap updates live pace previews debounce and resets`() = runTest {
         val repo = FakeDetectionConfigRepository()
-        val viewModel = SettingsViewModel(repo, FakeWorkoutBackupRepository())
+        val viewModel = SettingsViewModel(
+            repo,
+            FakeRunAssistConfigRepository(),
+            FakeAudioCueSpeaker(),
+            FakeWorkoutBackupRepository()
+        )
 
         viewModel.uiState.test {
             val initial = awaitItem()
@@ -111,7 +146,12 @@ class SettingsViewModelTest {
     @Test
     fun `handles local backup export and import lifecycle cleanly`() = runTest {
         val backupRepo = FakeWorkoutBackupRepository()
-        val viewModel = SettingsViewModel(FakeDetectionConfigRepository(), backupRepo)
+        val viewModel = SettingsViewModel(
+            FakeDetectionConfigRepository(),
+            FakeRunAssistConfigRepository(),
+            FakeAudioCueSpeaker(),
+            backupRepo
+        )
 
         viewModel.uiState.test {
             assertEquals(BackupStatus.Idle, awaitItem().backupStatus)
@@ -156,6 +196,54 @@ class SettingsViewModelTest {
             viewModel.onIntent(SettingsUiIntent.OnImportReadFailed)
             runCurrent()
             assertEquals(BackupStatus.Failed, viewModel.uiState.value.backupStatus)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `updates auto-lap audio cue config and triggers sample playback`() = runTest {
+        val assistRepo = FakeRunAssistConfigRepository()
+        val speaker = FakeAudioCueSpeaker()
+        val viewModel = SettingsViewModel(
+            FakeDetectionConfigRepository(),
+            assistRepo,
+            speaker,
+            FakeWorkoutBackupRepository()
+        )
+
+        viewModel.uiState.test {
+            val initial = awaitItem()
+            assertEquals(AutoLapOption.OFF, initial.autoLapOption)
+            assertFalse(initial.audioCueConfig.enabled)
+            assertTrue(initial.audioCueConfig.headsetOnly)
+            assertTrue(initial.audioCueConfig.announceModeTransitions)
+
+            viewModel.onIntent(SettingsUiIntent.OnAutoLapOptionSelected(AutoLapOption.KM_1))
+            runCurrent()
+            assertEquals(AutoLapOption.KM_1, expectMostRecentItem().autoLapOption)
+
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueEnabledChanged(true))
+            runCurrent()
+            assertTrue(expectMostRecentItem().audioCueConfig.enabled)
+
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueHeadsetOnlyChanged(false))
+            runCurrent()
+            assertFalse(expectMostRecentItem().audioCueConfig.headsetOnly)
+
+            viewModel.onIntent(SettingsUiIntent.OnAudioCueModeTransitionsChanged(false))
+            runCurrent()
+            assertFalse(expectMostRecentItem().audioCueConfig.announceModeTransitions)
+
+            viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
+            assertEquals(1, speaker.sampleSpeakCount)
+            assertEquals(
+                AudioCueConfig(
+                    enabled = true,
+                    headsetOnly = false,
+                    announceModeTransitions = false
+                ),
+                speaker.lastSampleConfig
+            )
             cancelAndIgnoreRemainingEvents()
         }
     }
