@@ -4,10 +4,7 @@ import com.dwyanelin.run.core.domain.model.GpsReadiness
 import com.dwyanelin.run.core.domain.model.Pace
 import com.dwyanelin.run.core.domain.model.SegmentType
 
-public data class LatLngCoordinate(
-    val latitude: Double,
-    val longitude: Double
-)
+public data class LatLngCoordinate(val latitude: Double, val longitude: Double)
 
 public data class SegmentPolylineUiModel(
     val id: String,

@@ -1,9 +1,6 @@
 package com.dwyanelin.run.core.domain.model
 
-public class AppVersion(
-    public val code: Int,
-    public val name: String
-) {
+public class AppVersion(public val code: Int, public val name: String) {
     init {
         require(code > 0) { "Version code must be positive." }
         require(name.isNotBlank()) { "Version name must not be blank." }

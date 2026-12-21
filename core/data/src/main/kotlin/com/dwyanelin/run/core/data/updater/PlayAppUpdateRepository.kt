@@ -15,7 +15,8 @@ import kotlinx.coroutines.flow.Flow
 public class PlayAppUpdateRepository @Inject constructor(
     override val installedVersion: AppVersion,
     private val playClient: PlayAppUpdateClient
-) : AppUpdateRepository, PlayUpdateFlowLauncher {
+) : AppUpdateRepository,
+    PlayUpdateFlowLauncher {
     private val pendingUpdateHandle = AtomicReference<Any?>(null)
 
     override fun observeInstallState(): Flow<AppUpdateInstallState> =

@@ -1,5 +1,6 @@
-import io.gitlab.arturbosch.detekt.Detekt
-import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.DetektExtension
+import dev.detekt.gradle.extensions.FailOnSeverity
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import org.jlleitschuh.gradle.ktlint.KtlintExtension
@@ -8,7 +9,6 @@ plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.ksp) apply false
@@ -27,7 +27,7 @@ configure<KtlintExtension> {
 
 subprojects {
     apply(plugin = "org.jlleitschuh.gradle.ktlint")
-    apply(plugin = "io.gitlab.arturbosch.detekt")
+    apply(plugin = "dev.detekt")
 
     configure<KtlintExtension> {
         android.set(true)
@@ -41,14 +41,15 @@ subprojects {
     }
 
     configure<DetektExtension> {
-        buildUponDefaultConfig = true
-        allRules = false
+        buildUponDefaultConfig.set(true)
+        allRules.set(false)
         config.setFrom(rootProject.files("config/detekt/detekt.yml"))
-        parallel = true
+        parallel.set(true)
+        failOnSeverity.set(FailOnSeverity.Warning)
     }
 
     tasks.withType<Detekt>().configureEach {
-        jvmTarget = "17"
+        jvmTarget.set("17")
         exclude("**/build/**", "**/generated/**")
     }
 

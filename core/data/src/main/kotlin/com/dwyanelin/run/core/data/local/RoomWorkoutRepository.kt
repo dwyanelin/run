@@ -8,9 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 @Singleton
-public class RoomWorkoutRepository @Inject constructor(
-    private val workoutDao: WorkoutDao
-) : WorkoutRepository {
+public class RoomWorkoutRepository @Inject constructor(private val workoutDao: WorkoutDao) :
+    WorkoutRepository {
     override fun observeCompletedSessions(): Flow<List<WorkoutSession>> =
         workoutDao.observeCompletedSessions().map { list ->
             list.filter { it.segments.isNotEmpty() }.map(WorkoutMapper::toDomainSummary)

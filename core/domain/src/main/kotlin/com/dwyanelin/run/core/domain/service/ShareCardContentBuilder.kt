@@ -11,9 +11,7 @@ import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import kotlin.math.max
 
-public class ShareCardContentBuilder(
-    private val routeNormalizer: RouteNormalizer
-) {
+public class ShareCardContentBuilder(private val routeNormalizer: RouteNormalizer) {
     public constructor() : this(RouteNormalizer())
 
     public fun build(
