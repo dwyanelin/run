@@ -24,6 +24,8 @@
     <string name="run_metric_total_distance">總距離 (km)</string>
     <string name="run_metric_total_time">總時間</string>
     <string name="run_segments_sheet_toggle">分段紀錄 (%1$d)</string>
+    <string name="run_steps_pill">%1$s 步</string>
+    <string name="run_cta_next_segment">下一段</string>
     <string name="run_cta_long_press_stop">長按結束</string>
-    <string name="run_stop_hold_hint">請持續長按 1.2 秒以結束本次跑步</string>
+    <string name="run_stop_hold_hint">請持續長按 1 秒以結束本次跑步</string>
 </resources>
