@@ -2,9 +2,11 @@ package com.dwyanelin.run.core.data.location
 
 import com.dwyanelin.run.core.data.di.ApplicationScope
 import com.dwyanelin.run.core.domain.model.ActiveRunSnapshot
+import com.dwyanelin.run.core.domain.model.AudioCueEvent
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.GpsReadiness
+import com.dwyanelin.run.core.domain.model.RunAssistConfig
 import com.dwyanelin.run.core.domain.model.StepDelta
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.ActiveRunController
@@ -36,6 +38,7 @@ public class RunSessionCoordinator @Inject constructor(
     private val stepStream: StepStream,
     private val workoutRepository: WorkoutRepository,
     private val detectionConfigRepository: DetectionConfigRepository,
+    private val runAssist: RunAssistCollaborator,
     private val serviceBridge: ForegroundServiceBridge,
     private val clock: Clock,
     idGenerator: IdGenerator,
@@ -62,6 +65,7 @@ public class RunSessionCoordinator @Inject constructor(
     private var stepJob: Job? = null
     private var tickerJob: Job? = null
     private var lastCheckpointMillis: Long = 0L
+    private var activeAssistConfig: RunAssistConfig = RunAssistConfig.default()
 
     init {
         if (locationStream.hasLocationPermission()) {
@@ -115,6 +119,9 @@ public class RunSessionCoordinator @Inject constructor(
             }
             val persisted = workoutRepository.getActiveSession() ?: return
             val config = detectionConfigRepository.getConfig()
+            val assistConfig = runAssist.configRepository.getConfig()
+            activeAssistConfig = assistConfig
+            stateMachine.updateAutoLapOption(assistConfig.autoLapOption)
             stateMachine.restoreSession(persisted, config)
             lastCheckpointMillis = clock.currentTimeMillis()
             val tailPoint = persisted.segments
@@ -133,7 +140,10 @@ public class RunSessionCoordinator @Inject constructor(
                 return
             }
             val config = detectionConfigRepository.getConfig()
+            val assistConfig = runAssist.configRepository.getConfig()
+            activeAssistConfig = assistConfig
             stateMachine.updateConfig(config)
+            stateMachine.updateAutoLapOption(assistConfig.autoLapOption)
             val created = stateMachine.startSession()
             lastCheckpointMillis = clock.currentTimeMillis()
             workoutRepository.upsertSession(created)
@@ -147,6 +157,8 @@ public class RunSessionCoordinator @Inject constructor(
 
     override suspend fun manualNextSegment(): Boolean {
         var checkpointCandidate: WorkoutSession? = null
+        var emittedCues: List<AudioCueEvent> = emptyList()
+        var audioConfig = activeAssistConfig.audioCueConfig
         mutex.withLock {
             val previousCount = stateMachine.currentSession?.segments?.size ?: 0
             val updated = stateMachine.manualSplitToNextRunningSegment()
@@ -154,10 +166,13 @@ public class RunSessionCoordinator @Inject constructor(
                 publishActiveStateLocked(mutableSnapshot.value.latestLocation)
                 lastCheckpointMillis = clock.currentTimeMillis()
                 checkpointCandidate = updated
+                emittedCues = stateMachine.consumeAudioCueEvents()
+                audioConfig = activeAssistConfig.audioCueConfig
             }
         }
         val toSave = checkpointCandidate ?: return false
         workoutRepository.upsertSession(toSave)
+        emittedCues.forEach { cue -> runAssist.audioCueSpeaker.speak(cue, audioConfig) }
         return true
     }
 
@@ -218,10 +233,14 @@ public class RunSessionCoordinator @Inject constructor(
 
     private suspend fun handleIncomingLocation(sample: GeoPoint) {
         var checkpointCandidate: WorkoutSession? = null
+        var emittedCues: List<AudioCueEvent> = emptyList()
+        var audioConfig = activeAssistConfig.audioCueConfig
         mutex.withLock {
             val previousSegmentCount = stateMachine.currentSession?.segments?.size ?: 0
             val updated = stateMachine.onLocationSample(sample) ?: return
             publishActiveStateLocked(latestPoint = sample)
+            emittedCues = stateMachine.consumeAudioCueEvents()
+            audioConfig = activeAssistConfig.audioCueConfig
             val now = clock.currentTimeMillis()
             val segmentSplitOccurred = updated.segments.size != previousSegmentCount
             if (segmentSplitOccurred || now - lastCheckpointMillis >= CHECKPOINT_INTERVAL_MS) {
@@ -232,6 +251,7 @@ public class RunSessionCoordinator @Inject constructor(
         checkpointCandidate?.let { sessionToSave ->
             workoutRepository.upsertSession(sessionToSave)
         }
+        emittedCues.forEach { cue -> runAssist.audioCueSpeaker.speak(cue, audioConfig) }
     }
 
     private suspend fun handleIncomingStepDelta(delta: StepDelta) {
