@@ -1,5 +1,7 @@
 package com.dwyanelin.run.core.domain.service
 
+import com.dwyanelin.run.core.domain.model.AudioCueEvent
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.Distance
 import com.dwyanelin.run.core.domain.model.GeoPoint
@@ -21,11 +23,15 @@ public class ActivityStateMachine(
 ) {
     private val recentAcceptedPoints: MutableList<GeoPoint> = mutableListOf()
     private val recentStepDeltas: MutableList<StepDelta> = mutableListOf()
+    private val pendingAudioCues: MutableList<AudioCueEvent> = mutableListOf()
     private var session: WorkoutSession? = null
     private var pendingTransitionStartMillis: Long? = null
     private var lastManualSplitMillis: Long? = null
 
     public var config: DetectionConfig = initialConfig
+        private set
+
+    public var autoLapOption: AutoLapOption = AutoLapOption.OFF
         private set
 
     public val currentSession: WorkoutSession?
@@ -35,11 +41,22 @@ public class ActivityStateMachine(
         config = newConfig
     }
 
+    public fun updateAutoLapOption(option: AutoLapOption) {
+        autoLapOption = option
+    }
+
+    public fun consumeAudioCueEvents(): List<AudioCueEvent> {
+        val snapshot = pendingAudioCues.toList()
+        pendingAudioCues.clear()
+        return snapshot
+    }
+
     public fun startSession(): WorkoutSession {
         val now = clock.currentTimeMillis()
         recentAcceptedPoints.clear()
         recentStepDeltas.clear()
-        clearPendingTransition()
+        pendingAudioCues.clear()
+        pendingTransitionStartMillis = null
         lastManualSplitMillis = null
 
         val initialSegment = WorkoutSegment(
@@ -66,9 +83,10 @@ public class ActivityStateMachine(
     public fun restoreSession(persistedSession: WorkoutSession, detectionConfig: DetectionConfig) {
         config = detectionConfig
         session = persistedSession
-        clearPendingTransition()
+        pendingTransitionStartMillis = null
         recentAcceptedPoints.clear()
         recentStepDeltas.clear()
+        pendingAudioCues.clear()
         lastManualSplitMillis = null
 
         val allPoints = mutableListOf<GeoPoint>()
@@ -142,7 +160,7 @@ public class ActivityStateMachine(
             stepCount = 0
         )
 
-        clearPendingTransition()
+        pendingTransitionStartMillis = null
         recentStepDeltas.clear()
         recentAcceptedPoints.clear()
         if (junctionPoint != null) {
@@ -156,6 +174,23 @@ public class ActivityStateMachine(
             endTimeMillis = active.endTimeMillis,
             segments = active.segments.dropLast(1) + finalizedPrevious + newSegment
         )
+        if (current.type == SegmentType.RUNNING) {
+            pendingAudioCues.add(
+                AudioCueEvent.SegmentCompleted(
+                    runningSegmentNumber = finalizedPrevious.sequenceNumberForType,
+                    pace = finalizedPrevious.averagePace(now),
+                    distance = finalizedPrevious.distance,
+                    durationMillis = finalizedPrevious.durationMillis(now)
+                )
+            )
+        } else {
+            pendingAudioCues.add(
+                AudioCueEvent.ModeTransition(
+                    newMode = SegmentType.RUNNING,
+                    segmentNumber = nextRunningSequence
+                )
+            )
+        }
         session = updatedSession
         return updatedSession
     }
@@ -172,7 +207,68 @@ public class ActivityStateMachine(
             recentAcceptedPoints.filter { it.timestampMillis >= smoothingStart }
         val smoothedSpeedKmh = gpsFilter.computeSmoothedSpeed(smoothingWindow).kilometersPerHour
         val desiredTarget = evaluateTargetState(updatedCurrent.type, smoothedSpeedKmh)
-        return evaluateTransitionStep(active, updatedCurrent, sample.timestampMillis, desiredTarget)
+        val afterTransition = evaluateTransitionStep(
+            active = active,
+            updatedCurrent = updatedCurrent,
+            sampleTimestampMillis = sample.timestampMillis,
+            desiredTarget = desiredTarget
+        )
+        val lapTargetMeters = autoLapOption.distanceMeters
+        val latestSegment = afterTransition.currentSegment
+        return if (
+            lapTargetMeters != null &&
+            latestSegment.type == SegmentType.RUNNING &&
+            latestSegment.distance.meters >= lapTargetMeters
+        ) {
+            executeAutoLapSplit(afterTransition, sample)
+        } else {
+            afterTransition
+        }
+    }
+
+    private fun executeAutoLapSplit(active: WorkoutSession, sample: GeoPoint): WorkoutSession {
+        val current = active.currentSegment
+        val now = sample.timestampMillis
+        val finalizedPrevious = current.finalizeWithPoints(
+            retainedPoints = current.points,
+            finalizedEndTimeMillis = now,
+            finalizedStepCount = current.stepCount
+        )
+        val nextRunningSequence = active.segments.count { it.type == SegmentType.RUNNING } + 1
+        val newSegment = WorkoutSegment(
+            id = idGenerator.nextId(),
+            orderIndex = current.orderIndex + 1,
+            type = SegmentType.RUNNING,
+            sequenceNumberForType = nextRunningSequence,
+            startTimeMillis = now,
+            endTimeMillis = null,
+            points = listOf(sample),
+            distance = Distance.ZERO,
+            stepCount = 0
+        )
+
+        pendingTransitionStartMillis = null
+        recentStepDeltas.clear()
+        recentAcceptedPoints.clear()
+        recentAcceptedPoints.add(sample)
+
+        pendingAudioCues.add(
+            AudioCueEvent.SegmentCompleted(
+                runningSegmentNumber = finalizedPrevious.sequenceNumberForType,
+                pace = finalizedPrevious.averagePace(now),
+                distance = finalizedPrevious.distance,
+                durationMillis = finalizedPrevious.durationMillis(now)
+            )
+        )
+
+        val updatedSession = WorkoutSession(
+            id = active.id,
+            startTimeMillis = active.startTimeMillis,
+            endTimeMillis = active.endTimeMillis,
+            segments = active.segments.dropLast(1) + finalizedPrevious + newSegment
+        )
+        session = updatedSession
+        return updatedSession
     }
 
     private fun evaluateTransitionStep(
@@ -182,7 +278,7 @@ public class ActivityStateMachine(
         desiredTarget: SegmentType?
     ): WorkoutSession {
         if (desiredTarget == null) {
-            clearPendingTransition()
+            pendingTransitionStartMillis = null
             return replaceCurrentSegment(active, updatedCurrent)
         }
         val pendingStart = pendingTransitionStartMillis
@@ -220,7 +316,7 @@ public class ActivityStateMachine(
 
     public fun finishSession(): WorkoutSession? {
         val active = session ?: return null
-        clearPendingTransition()
+        pendingTransitionStartMillis = null
         recentStepDeltas.clear()
         val finalized = active.finalizeSession(clock.currentTimeMillis())
         session = finalized
@@ -296,7 +392,13 @@ public class ActivityStateMachine(
             stepCount = movedSteps
         )
 
-        clearPendingTransition()
+        pendingTransitionStartMillis = null
+        pendingAudioCues.add(
+            AudioCueEvent.ModeTransition(
+                newMode = targetType,
+                segmentNumber = nextSequenceForType
+            )
+        )
         val updatedSegments = active.segments.dropLast(1) + finalizedPrevious + newSegment
         val updatedSession = WorkoutSession(
             id = active.id,
@@ -332,10 +434,6 @@ public class ActivityStateMachine(
         recentStepDeltas.add(delta)
         val cutoff = delta.timestampMillis - MAX_RETAINED_WINDOW_MILLIS
         recentStepDeltas.removeAll { it.timestampMillis < cutoff }
-    }
-
-    private fun clearPendingTransition() {
-        pendingTransitionStartMillis = null
     }
 
     public companion object {
