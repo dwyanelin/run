@@ -221,16 +221,21 @@ class HistoryAndSummaryViewModelTest {
             vm.onSelectShareAspectRatio(ShareCardAspectRatio.STORY_9_16)
             assertEquals(ShareCardAspectRatio.STORY_9_16, vm.uiState.value.shareConfig.aspectRatio)
 
-            // Transparent sticker defaults splits off for clean photo overlay
+            // Style switching is strictly decoupled from the running splits switch
             vm.onSelectShareStyle(ShareCardStyle.TRANSPARENT_STICKER)
             assertEquals(ShareCardStyle.TRANSPARENT_STICKER, vm.uiState.value.shareConfig.style)
+            assertTrue(vm.uiState.value.shareConfig.showRunningSplits)
+            assertEquals(2, vm.uiState.value.shareCardContent?.visibleRunningSplits?.size)
+
+            vm.onToggleShareRunningSplits(false)
             assertFalse(vm.uiState.value.shareConfig.showRunningSplits)
             assertTrue(vm.uiState.value.shareCardContent!!.visibleRunningSplits.isEmpty())
 
-            // User can still explicitly toggle splits back on or switch to dark map
             vm.onSelectShareStyle(ShareCardStyle.DARK_MAP)
-            vm.onToggleShareRunningSplits(true)
             assertEquals(ShareCardStyle.DARK_MAP, vm.uiState.value.shareConfig.style)
+            assertFalse(vm.uiState.value.shareConfig.showRunningSplits)
+
+            vm.onToggleShareRunningSplits(true)
             assertEquals(2, vm.uiState.value.shareCardContent?.visibleRunningSplits?.size)
 
             vm.onDismissShareSheet()

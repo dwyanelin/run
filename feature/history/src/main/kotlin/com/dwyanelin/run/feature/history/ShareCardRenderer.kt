@@ -69,8 +69,13 @@ internal object ShareCardRenderer {
     private const val SHADOW_DY = 3f
     private const val BORDER_STROKE_WIDTH = 2f
     private const val HALF_DIVISOR = 2f
-    private const val ROUTE_HEIGHT_RATIO_POST = 0.42f
-    private const val ROUTE_HEIGHT_RATIO_STORY = 0.36f
+    private const val ROUTE_HEIGHT_POST_COMPACT = 430f
+    private const val ROUTE_HEIGHT_POST_MEDIUM = 530f
+    private const val ROUTE_HEIGHT_POST_SPACIOUS = 600f
+    private const val ROUTE_HEIGHT_STORY = 660f
+    private const val MAX_VERTICAL_CROP_RATIO = 1.15f
+    private const val EDGE_FADE_WIDTH_RATIO = 0.14f
+    private const val COLOR_SURFACE_TRANSPARENT = 0x00161B22
     private const val HEADER_GAP = 42f
     private const val ROUTE_BOTTOM_GAP = 54f
     private const val HERO_LABEL_OFFSET = 46f
@@ -119,10 +124,7 @@ internal object ShareCardRenderer {
         cursorY += HEADER_GAP
 
         if (content.polylines.isNotEmpty()) {
-            val routeHeight = height * when (content.aspectRatio) {
-                ShareCardAspectRatio.POST_4_5 -> ROUTE_HEIGHT_RATIO_POST
-                ShareCardAspectRatio.STORY_9_16 -> ROUTE_HEIGHT_RATIO_STORY
-            }
+            val routeHeight = computeRouteHeight(content)
             val routeRect = RectF(
                 HORIZONTAL_PADDING,
                 cursorY,
@@ -239,23 +241,48 @@ internal object ShareCardRenderer {
         drawNormalizedPolylines(canvas, innerRect, content.polylines, isTransparent)
     }
 
+    private fun computeRouteHeight(content: ShareCardContent): Float {
+        if (content.aspectRatio == ShareCardAspectRatio.STORY_9_16) {
+            return ROUTE_HEIGHT_STORY
+        }
+        val hasSecondKpiRow = content.metrics.totalStepsText != null ||
+            content.metrics.runningCadenceText != null
+        val hasSplits = content.visibleRunningSplits.isNotEmpty()
+        return when {
+            hasSecondKpiRow && hasSplits -> ROUTE_HEIGHT_POST_COMPACT
+            hasSecondKpiRow || hasSplits -> ROUTE_HEIGHT_POST_MEDIUM
+            else -> ROUTE_HEIGHT_POST_SPACIOUS
+        }
+    }
+
     private fun drawMapSnapshotFrame(canvas: Canvas, destRect: RectF, snapshot: Bitmap) {
         val clipPath = Path().apply {
             addRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, Path.Direction.CW)
         }
         canvas.withClip(clipPath) {
+            drawRect(destRect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE })
             val srcAspect = snapshot.width.toFloat() / snapshot.height.toFloat()
             val destAspect = destRect.width() / destRect.height()
-            val srcRect = if (srcAspect > destAspect) {
-                val cropWidth = (snapshot.height * destAspect).toInt()
-                val left = (snapshot.width - cropWidth) / 2
-                Rect(left, 0, left + cropWidth, snapshot.height)
+
+            if (destAspect > srcAspect * MAX_VERTICAL_CROP_RATIO) {
+                // Keep full vertical height so tall routes are never clipped near top/bottom edges.
+                val fittedWidth = destRect.height() * srcAspect
+                val left = destRect.centerX() - fittedWidth / HALF_DIVISOR
+                val fittedRect = RectF(left, destRect.top, left + fittedWidth, destRect.bottom)
+                drawBitmap(snapshot, null, fittedRect, Paint(Paint.FILTER_BITMAP_FLAG))
+                drawHorizontalEdgeFades(this, fittedRect)
             } else {
-                val cropHeight = (snapshot.width / destAspect).toInt()
-                val top = (snapshot.height - cropHeight) / 2
-                Rect(0, top, snapshot.width, top + cropHeight)
+                val srcRect = if (srcAspect > destAspect) {
+                    val cropWidth = (snapshot.height * destAspect).toInt()
+                    val left = (snapshot.width - cropWidth) / 2
+                    Rect(left, 0, left + cropWidth, snapshot.height)
+                } else {
+                    val cropHeight = (snapshot.width / destAspect).toInt()
+                    val top = (snapshot.height - cropHeight) / 2
+                    Rect(0, top, snapshot.width, top + cropHeight)
+                }
+                drawBitmap(snapshot, srcRect, destRect, Paint(Paint.FILTER_BITMAP_FLAG))
             }
-            drawBitmap(snapshot, srcRect, destRect, Paint(Paint.FILTER_BITMAP_FLAG))
 
             val vignettePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(
@@ -277,6 +304,46 @@ internal object ShareCardRenderer {
             color = COLOR_BORDER
         }
         canvas.drawRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, borderPaint)
+    }
+
+    private fun drawHorizontalEdgeFades(canvas: Canvas, fittedRect: RectF) {
+        val fadeWidth = fittedRect.width() * EDGE_FADE_WIDTH_RATIO
+        val leftFade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                fittedRect.left,
+                0f,
+                fittedRect.left + fadeWidth,
+                0f,
+                COLOR_SURFACE,
+                COLOR_SURFACE_TRANSPARENT,
+                Shader.TileMode.CLAMP
+            )
+        }
+        val rightFade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                fittedRect.right - fadeWidth,
+                0f,
+                fittedRect.right,
+                0f,
+                COLOR_SURFACE_TRANSPARENT,
+                COLOR_SURFACE,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(
+            fittedRect.left,
+            fittedRect.top,
+            fittedRect.left + fadeWidth,
+            fittedRect.bottom,
+            leftFade
+        )
+        canvas.drawRect(
+            fittedRect.right - fadeWidth,
+            fittedRect.top,
+            fittedRect.right,
+            fittedRect.bottom,
+            rightFade
+        )
     }
 
     private fun drawNormalizedPolylines(

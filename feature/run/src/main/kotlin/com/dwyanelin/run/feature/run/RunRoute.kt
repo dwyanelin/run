@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -37,14 +41,15 @@ public fun RunRoute(
     viewModel: RunViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingStartAfterGrant by remember { mutableStateOf(false) }
+    var hasPromptedStepPermission by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val locationGranted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    ) {
+        val locationGranted = hasLocationPermission(context)
         viewModel.onIntent(
             RunUiIntent.OnPermissionRequestResult(
                 locationGranted = locationGranted,
@@ -54,8 +59,32 @@ public fun RunRoute(
         pendingStartAfterGrant = false
     }
 
+    val stepPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.onIntent(RunUiIntent.OnPermissionsEvaluated(hasLocationPermission(context)))
+        } else {
+            openAppSystemSettings(context)
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.onIntent(RunUiIntent.OnPermissionsEvaluated(hasLocationPermission(context)))
+    }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onIntent(
+                    RunUiIntent.OnPermissionsEvaluated(hasLocationPermission(context))
+                )
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(state.completedSessionIdToNavigate) {
@@ -67,12 +96,31 @@ public fun RunRoute(
     }
 
     val requestPermissionsForStart = {
-        val grantedNow = hasLocationPermission(context)
-        if (grantedNow) {
-            viewModel.onIntent(RunUiIntent.OnStartRunClicked(locationGranted = true))
-        } else {
-            pendingStartAfterGrant = true
-            permissionLauncher.launch(requiredRuntimePermissions())
+        val locationGrantedNow = hasLocationPermission(context)
+        val stepGrantedNow = hasActivityRecognitionPermission(context)
+        when {
+            !locationGrantedNow -> {
+                hasPromptedStepPermission = true
+                pendingStartAfterGrant = true
+                permissionLauncher.launch(requiredRuntimePermissions())
+            }
+
+            !stepGrantedNow && !hasPromptedStepPermission -> {
+                hasPromptedStepPermission = true
+                pendingStartAfterGrant = true
+                permissionLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
+            }
+
+            else -> {
+                viewModel.onIntent(RunUiIntent.OnStartRunClicked(locationGranted = true))
+            }
+        }
+    }
+
+    val handleDegradedStepPillClicked = {
+        if (!hasActivityRecognitionPermission(context)) {
+            hasPromptedStepPermission = true
+            stepPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
         }
     }
 
@@ -84,6 +132,7 @@ public fun RunRoute(
         onOpenSystemSettingsClicked = { openAppSystemSettings(context) },
         onNavigateToHistory = onNavigateToHistory,
         onNavigateToSettings = onNavigateToSettings,
+        onStepPillClicked = handleDegradedStepPillClicked,
         onToggleSegmentSheet = { viewModel.onIntent(RunUiIntent.OnToggleSegmentSheet) },
         onMapPannedByGesture = { viewModel.onIntent(RunUiIntent.OnMapPannedByGesture) },
         onRecenterClicked = { viewModel.onIntent(RunUiIntent.OnRecenterMapClicked) },
@@ -107,7 +156,8 @@ public fun RunDashboardScreen(
     onRecenterClicked: () -> Unit,
     onNextSegmentClicked: () -> Unit,
     onLongPressStopConfirmed: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStepPillClicked: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -135,6 +185,7 @@ public fun RunDashboardScreen(
                 totalStepsDisplay = state.totalStepsDisplay,
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToSettings = onNavigateToSettings,
+                onStepPillClicked = onStepPillClicked,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
@@ -164,6 +215,12 @@ private fun hasLocationPermission(context: Context): Boolean = ContextCompat.che
     ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.ACCESS_COARSE_LOCATION
+    ) == PackageManager.PERMISSION_GRANTED
+
+private fun hasActivityRecognitionPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.ACTIVITY_RECOGNITION
     ) == PackageManager.PERMISSION_GRANTED
 
 private fun requiredRuntimePermissions(): Array<String> =

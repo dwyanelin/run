@@ -201,4 +201,56 @@ class RunSessionCoordinatorTest {
 
         coordinator.stopRun()
     }
+
+    @Test
+    fun `starts live step tracking mid-run when activity permission is granted after start`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val appScope = TestScope(dispatcher)
+            var nowMillis = 1_000L
+            val clock = Clock { nowMillis }
+            var idSeq = 0
+            val idGen = IdGenerator {
+                idSeq += 1
+                "id-$idSeq"
+            }
+
+            val locationStream = FakeLocationStream().apply {
+                permissionGranted = true
+                lastKnown = point(0.0, 1_000L)
+            }
+            val stepStream = FakeStepStream().apply {
+                permissionGranted = false
+                sensorAvailable = true
+            }
+            val workoutRepo = FakeWorkoutRepository()
+            val coordinator = RunSessionCoordinator(
+                locationStream,
+                stepStream,
+                workoutRepo,
+                FakeConfigRepository(),
+                FakeServiceBridge(),
+                clock,
+                idGen,
+                appScope
+            )
+
+            coordinator.startRun()
+            appScope.runCurrent()
+            // Degraded mode while ACTIVITY_RECOGNITION is denied
+            assertNull(coordinator.snapshot.value.liveMetrics?.totalSteps)
+
+            // User taps degraded "--" badge and grants ACTIVITY_RECOGNITION mid-run
+            stepStream.permissionGranted = true
+            coordinator.onPermissionsChanged(granted = true)
+            appScope.runCurrent()
+            assertEquals(0, coordinator.snapshot.value.liveMetrics?.totalSteps)
+
+            nowMillis += 1_000L
+            stepStream.stepDeltas.emit(StepDelta(12, nowMillis))
+            appScope.runCurrent()
+            assertEquals(12, coordinator.snapshot.value.liveMetrics?.totalSteps)
+
+            coordinator.stopRun()
+        }
 }

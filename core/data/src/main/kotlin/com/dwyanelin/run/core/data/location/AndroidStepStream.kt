@@ -63,7 +63,8 @@ public class AndroidStepStream @Inject constructor(
         val registered = manager.registerListener(
             listener,
             stepSensor,
-            SensorManager.SENSOR_DELAY_NORMAL
+            SensorManager.SENSOR_DELAY_UI,
+            0
         )
         if (!registered) {
             close()

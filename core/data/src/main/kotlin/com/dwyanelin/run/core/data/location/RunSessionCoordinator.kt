@@ -78,14 +78,22 @@ public class RunSessionCoordinator @Inject constructor(
             mutex.withLock {
                 val current = mutableSnapshot.value
                 val resolvedLocation = current.latestLocation ?: lastKnown
-                val readiness =
-                    if (resolvedLocation != null) GpsReadiness.READY else GpsReadiness.SEARCHING
-                mutableSnapshot.value = ActiveRunSnapshot(
-                    gpsReadiness = readiness,
-                    latestLocation = resolvedLocation,
-                    activeSession = current.activeSession,
-                    liveMetrics = current.liveMetrics
-                )
+                if (stateMachine.currentSession?.isActive == true) {
+                    ensureStepJobStartedLocked()
+                    publishActiveStateLocked(latestPoint = resolvedLocation)
+                } else {
+                    val readiness = if (resolvedLocation != null) {
+                        GpsReadiness.READY
+                    } else {
+                        GpsReadiness.SEARCHING
+                    }
+                    mutableSnapshot.value = ActiveRunSnapshot(
+                        gpsReadiness = readiness,
+                        latestLocation = resolvedLocation,
+                        activeSession = current.activeSession,
+                        liveMetrics = current.liveMetrics
+                    )
+                }
             }
         }
     }
@@ -173,11 +181,7 @@ public class RunSessionCoordinator @Inject constructor(
                 handleIncomingLocation(sample)
             }
         }
-        stepJob = appScope.launch {
-            stepStream.observeStepDeltas().collect { delta ->
-                handleIncomingStepDelta(delta)
-            }
-        }
+        ensureStepJobStartedLocked()
         tickerJob = appScope.launch {
             while (isActive) {
                 delay(TICKER_INTERVAL_MS)
@@ -186,6 +190,18 @@ public class RunSessionCoordinator @Inject constructor(
                         publishActiveStateLocked(mutableSnapshot.value.latestLocation)
                     }
                 }
+            }
+        }
+    }
+
+    private fun ensureStepJobStartedLocked() {
+        val canTrackSteps = stepStream.isStepSensorAvailable() && stepStream.hasStepPermission()
+        if (!canTrackSteps || stepJob?.isActive == true) {
+            return
+        }
+        stepJob = appScope.launch {
+            stepStream.observeStepDeltas().collect { delta ->
+                handleIncomingStepDelta(delta)
             }
         }
     }

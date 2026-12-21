@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,7 +79,7 @@ import kotlinx.coroutines.withContext
 
 private val DefaultSummaryLatLng = LatLng(25.0330, 121.5654)
 private const val SINGLE_POINT_ZOOM = 16.5f
-private const val ROUTE_BOUNDS_PADDING_PX = 96
+private val ROUTE_BOUNDS_PADDING = 56.dp
 private const val SUMMARY_POLYLINE_WIDTH_PX = 14f
 
 @Composable
@@ -360,12 +361,13 @@ private fun SummaryRouteMapCard(
 ) {
     val initialCenter = allPoints.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
         ?: DefaultSummaryLatLng
+    val routeBoundsPaddingPx = with(LocalDensity.current) { ROUTE_BOUNDS_PADDING.roundToPx() }
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(initialCenter, SINGLE_POINT_ZOOM)
     }
     var isMapLoaded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isMapLoaded, allPoints) {
+    LaunchedEffect(isMapLoaded, allPoints, routeBoundsPaddingPx) {
         if (!isMapLoaded || allPoints.isEmpty()) {
             return@LaunchedEffect
         }
@@ -382,7 +384,7 @@ private fun SummaryRouteMapCard(
         allPoints.forEach { builder.include(LatLng(it.latitude, it.longitude)) }
         runCatching {
             cameraPositionState.move(
-                CameraUpdateFactory.newLatLngBounds(builder.build(), ROUTE_BOUNDS_PADDING_PX)
+                CameraUpdateFactory.newLatLngBounds(builder.build(), routeBoundsPaddingPx)
             )
         }
     }
