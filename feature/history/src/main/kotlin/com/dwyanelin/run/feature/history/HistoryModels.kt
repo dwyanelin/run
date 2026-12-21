@@ -4,6 +4,7 @@ import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardConfig
 import com.dwyanelin.run.core.domain.model.ShareCardContent
+import com.dwyanelin.run.core.domain.service.TrackExportFormat
 
 public data class HistoryListItemUiModel(
     val sessionId: String,
@@ -36,6 +37,12 @@ public data class SummarySegmentUiModel(
     val durationText: String
 )
 
+public data class PendingTrackExport(
+    val format: TrackExportFormat,
+    val suggestedFileName: String,
+    val xmlContent: String
+)
+
 public data class SummaryUiState(
     val isLoading: Boolean = true,
     val notFound: Boolean = false,
@@ -55,6 +62,7 @@ public data class SummaryUiState(
     val isShareSheetVisible: Boolean = false,
     val shareConfig: ShareCardConfig = ShareCardConfig.defaultFor(0),
     val shareCardContent: ShareCardContent? = null,
+    val pendingTrackExport: PendingTrackExport? = null,
     val showDeleteConfirmation: Boolean = false,
     val isDeleted: Boolean = false
 )

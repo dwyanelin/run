@@ -1,5 +1,7 @@
 package com.dwyanelin.run.feature.settings
 
+import com.dwyanelin.run.core.domain.model.AudioCueConfig
+import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
 
@@ -26,6 +28,8 @@ public data class SettingsUiState(
         DetectionConfig.default().walkToRunPacePreview().formatWithUnit(),
     val debounceSeconds: Int = DetectionConfig.DEFAULT_DEBOUNCE_SECONDS,
     val isDefault: Boolean = true,
+    val autoLapOption: AutoLapOption = AutoLapOption.OFF,
+    val audioCueConfig: AudioCueConfig = AudioCueConfig.default(),
     val backupStatus: BackupStatus = BackupStatus.Idle,
     val pendingExportPayload: WorkoutBackupPayload? = null
 )
@@ -38,6 +42,16 @@ public sealed interface SettingsUiIntent {
     public data class OnDebounceSecondsChanged(val seconds: Int) : SettingsUiIntent
 
     public object OnResetToDefault : SettingsUiIntent
+
+    public data class OnAutoLapOptionSelected(val option: AutoLapOption) : SettingsUiIntent
+
+    public data class OnAudioCueEnabledChanged(val enabled: Boolean) : SettingsUiIntent
+
+    public data class OnAudioCueHeadsetOnlyChanged(val headsetOnly: Boolean) : SettingsUiIntent
+
+    public data class OnAudioCueModeTransitionsChanged(val announce: Boolean) : SettingsUiIntent
+
+    public object OnTestAudioCueClicked : SettingsUiIntent
 
     public object OnExportBackupClicked : SettingsUiIntent
 
