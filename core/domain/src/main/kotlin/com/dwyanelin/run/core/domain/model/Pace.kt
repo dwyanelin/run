@@ -2,9 +2,7 @@ package com.dwyanelin.run.core.domain.model
 
 import kotlin.math.roundToInt
 
-public class Pace(
-    public val secondsPerKilometer: Int
-) {
+public class Pace(public val secondsPerKilometer: Int) {
     init {
         require(secondsPerKilometer in MIN_SECONDS_PER_KM..MAX_SECONDS_PER_KM) {
             "Pace secondsPerKilometer must be between $MIN_SECONDS_PER_KM and $MAX_SECONDS_PER_KM."

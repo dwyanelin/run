@@ -6,9 +6,7 @@ import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import kotlin.math.cos
 import kotlin.math.max
 
-public class RouteNormalizer(
-    private val paddingFraction: Float
-) {
+public class RouteNormalizer(private val paddingFraction: Float) {
     public constructor() : this(DEFAULT_PADDING_FRACTION)
 
     init {

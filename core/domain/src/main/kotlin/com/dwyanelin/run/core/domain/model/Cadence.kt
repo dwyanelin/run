@@ -2,9 +2,7 @@ package com.dwyanelin.run.core.domain.model
 
 import kotlin.math.roundToInt
 
-public class Cadence(
-    public val stepsPerMinute: Int
-) {
+public class Cadence(public val stepsPerMinute: Int) {
     init {
         require(stepsPerMinute in MIN_SPM..MAX_SPM) {
             "Cadence stepsPerMinute must be between $MIN_SPM and $MAX_SPM."
