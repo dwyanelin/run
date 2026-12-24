@@ -28,7 +28,7 @@ internal object ShareCardLayout {
 
     const val ROUTE_HEIGHT_STORY_NO_SPLITS: Float = 660f
     const val ROUTE_HEIGHT_STORY_SPLITS_ONE_KPI: Float = 530f
-    const val ROUTE_HEIGHT_STORY_SPLITS_TWO_KPI: Float = 460f
+    const val ROUTE_HEIGHT_STORY_SPLITS_TWO_KPI: Float = 430f
 
     const val STORY_SPLIT_ROW_HEIGHT: Float = 72f
     const val STORY_SPLIT_ROW_GAP: Float = 12f
