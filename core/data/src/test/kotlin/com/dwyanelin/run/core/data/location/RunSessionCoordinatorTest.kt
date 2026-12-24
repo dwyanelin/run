@@ -118,6 +118,7 @@ class RunSessionCoordinatorTest {
     }
 
     private class FakeAudioCueSpeaker : AudioCueSpeaker {
+        override val isSamplePlaying: Flow<Boolean> = MutableStateFlow(false)
         val spokenEvents = mutableListOf<AudioCueEvent>()
         var sampleCount: Int = 0
 

@@ -226,6 +226,7 @@ public fun SettingsScreen(
             RunAssistSettingsCard(
                 autoLapOption = state.autoLapOption,
                 audioCueConfig = state.audioCueConfig,
+                isSampleAudioPlaying = state.isSampleAudioPlaying,
                 onSelectAutoLap = onAutoLapOptionSelected,
                 onAudioCueEnabledChanged = onAudioCueEnabledChanged,
                 onHeadsetOnlyChanged = onAudioCueHeadsetOnlyChanged,

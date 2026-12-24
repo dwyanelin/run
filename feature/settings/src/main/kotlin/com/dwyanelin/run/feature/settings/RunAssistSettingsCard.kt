@@ -40,6 +40,7 @@ import com.dwyanelin.run.core.domain.model.AutoLapOption
 internal fun RunAssistSettingsCard(
     autoLapOption: AutoLapOption,
     audioCueConfig: AudioCueConfig,
+    isSampleAudioPlaying: Boolean,
     onSelectAutoLap: (AutoLapOption) -> Unit,
     onAudioCueEnabledChanged: (Boolean) -> Unit,
     onHeadsetOnlyChanged: (Boolean) -> Unit,
@@ -128,6 +129,7 @@ internal fun RunAssistSettingsCard(
                 Spacer(modifier = Modifier.height(2.dp))
                 OutlinedButton(
                     onClick = onTestAudioCueClicked,
+                    enabled = !isSampleAudioPlaying,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
@@ -135,7 +137,15 @@ internal fun RunAssistSettingsCard(
                         contentDescription = null,
                         modifier = Modifier.padding(end = 8.dp)
                     )
-                    Text(text = stringResource(R.string.settings_audio_test_button))
+                    Text(
+                        text = stringResource(
+                            if (isSampleAudioPlaying) {
+                                R.string.settings_audio_test_playing
+                            } else {
+                                R.string.settings_audio_test_button
+                            }
+                        )
+                    )
                 }
             }
         }
