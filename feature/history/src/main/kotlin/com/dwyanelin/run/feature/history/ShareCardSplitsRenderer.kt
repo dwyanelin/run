@@ -86,12 +86,16 @@ internal object ShareCardSplitsRenderer {
         splitLabels: ShareCardSplitLabels,
         isTransparent: Boolean
     ) {
+        val (visibleCount, overflowCount) = ShareCardLayout.resolvePostSplitCounts(
+            availableSplitsCount = content.visibleRunningSplits.size,
+            domainOverflowCount = content.overflowRunningSplitCount
+        )
         val chips = buildList {
-            content.visibleRunningSplits.forEach { split ->
-                add(splitLabels.chipFormatter(split.runningSequenceNumber, split.paceText))
+            content.visibleRunningSplits.take(visibleCount).forEach { split ->
+                add(splitLabels.chipFormatter(split.runningSequenceNumber, split.paceText) to false)
             }
-            if (content.overflowRunningSplitCount > 0) {
-                add(splitLabels.overflowFormatter(content.overflowRunningSplitCount))
+            if (overflowCount > 0) {
+                add(splitLabels.overflowFormatter(overflowCount) to true)
             }
         }
         val availableWidth = CARD_WIDTH_PX - HORIZONTAL_PADDING * HALF_DIVISOR
@@ -106,8 +110,16 @@ internal object ShareCardSplitsRenderer {
         ).apply {
             textAlign = Paint.Align.CENTER
         }
+        val overflowTextPaint = createTextPaint(
+            size = SPLIT_CHIP_TEXT_SIZE,
+            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            bold = true,
+            shadow = isTransparent
+        ).apply {
+            textAlign = Paint.Align.CENTER
+        }
 
-        chips.forEachIndexed { index, text ->
+        chips.forEachIndexed { index, (text, isOverflow) ->
             val row = index / SPLIT_CHIP_COLUMNS
             val col = index % SPLIT_CHIP_COLUMNS
             val left = HORIZONTAL_PADDING + col * (chipWidth + SPLIT_CHIP_GAP)
@@ -117,7 +129,12 @@ internal object ShareCardSplitsRenderer {
                 canvas.drawRoundRect(rect, CHIP_CORNER_RADIUS, CHIP_CORNER_RADIUS, chipBgPaint)
             }
             val baseline = rect.centerY() + SPLIT_CHIP_TEXT_SIZE * TEXT_VERTICAL_CENTER_BIAS
-            canvas.drawText(text, rect.centerX(), baseline, chipTextPaint)
+            canvas.drawText(
+                text,
+                rect.centerX(),
+                baseline,
+                if (isOverflow) overflowTextPaint else chipTextPaint
+            )
         }
     }
 
