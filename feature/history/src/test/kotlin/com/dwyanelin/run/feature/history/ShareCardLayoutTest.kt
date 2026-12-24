@@ -44,7 +44,7 @@ class ShareCardLayoutTest {
     }
 
     @Test
-    fun `caps overflowing splits on 2 KPI rows to 4 rows plus overflow pill within safe zone`() {
+    fun `caps overflowing splits on 2 KPI rows to 5 rows plus overflow pill within safe zone`() {
         val plan = ShareCardLayout.computeStoryLayout(
             hasRoute = true,
             kpiRowCount = 2,
@@ -52,8 +52,8 @@ class ShareCardLayoutTest {
             domainOverflowCount = 8
         )
 
-        assertEquals(4, plan.visibleSplitCount)
-        assertEquals(10, plan.overflowSplitCount)
+        assertEquals(5, plan.visibleSplitCount)
+        assertEquals(9, plan.overflowSplitCount)
         assertTrue(plan.topStart >= ShareCardLayout.STORY_TOP_SAFE_PX)
         assertTrue(plan.contentBottom <= ShareCardLayout.STORY_SAFE_BOTTOM_LIMIT_PX)
     }
