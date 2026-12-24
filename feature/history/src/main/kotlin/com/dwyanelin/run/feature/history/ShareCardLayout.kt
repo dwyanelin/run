@@ -10,8 +10,8 @@ internal data class StoryLayoutPlan(
 
 internal object ShareCardLayout {
     const val STORY_HEIGHT_PX: Float = 1920f
-    const val STORY_TOP_SAFE_PX: Float = 192f
-    const val STORY_BOTTOM_SAFE_PX: Float = 288f
+    const val STORY_TOP_SAFE_PX: Float = 160f
+    const val STORY_BOTTOM_SAFE_PX: Float = 200f
     const val STORY_SAFE_BOTTOM_LIMIT_PX: Float = STORY_HEIGHT_PX - STORY_BOTTOM_SAFE_PX
     const val STORY_SAFE_HEIGHT_PX: Float = STORY_SAFE_BOTTOM_LIMIT_PX - STORY_TOP_SAFE_PX
 
