@@ -53,11 +53,11 @@ v2 upgrades `PureRun` from a pure real-time running tracker into a self-containe
 
 #### Product & UX Design
 - **Settings Controls** (inside **「自動分段與語音播報」** card in `SettingsScreen`):
-  - Master toggle: **`耳機語音配速播報`** (default: **OFF**).
+  - Master toggle: **`語音配速播報`** (default: **OFF**).
   - When enabled, reveals two clean sub-options + preview button:
     - **`僅連接耳機時播報`** (default: **ON**) — prevents embarrassing phone speaker announcements in public.
     - **`跑走切換時語音提醒`** (default: **ON**) — announces when auto-detection transitions to `跑步 #N` or `走路恢復`.
-    - **`試聽語音播報`** tonal button — speaks a short sample cue so runners can verify headphone volume & audio ducking before starting a run.
+    - **`試聽語音播報`** button — speaks a short sample cue so runners can verify volume & audio ducking before starting a run; non-reentrant while playing (button disables and shows `正在播放試聽…` until playback completes).
 - **Trigger Events**:
   1. **Completed Running Split (`AudioCueEvent.SegmentCompleted`)**: Triggered on auto-lap or when manually tapping `下一段` from a `RUNNING` segment. Speaks segment number, finalized pace, and distance (e.g., `跑步第 1 段完成，配速 5 分 38 秒，距離 1.00 公里`).
   2. **Mode Transition (`AudioCueEvent.ModeTransition`)**: Triggered on auto Run↔Walk transition or tapping `下一段` from `WALKING` (when `announceModeTransitions` is enabled). Speaks e.g. `進入跑步第 2 段` or `進入走路恢復`.

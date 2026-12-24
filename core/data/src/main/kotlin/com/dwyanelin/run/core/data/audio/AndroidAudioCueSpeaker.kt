@@ -15,19 +15,20 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
 
 @Singleton
 public class AndroidAudioCueSpeaker @Inject constructor(
     @ApplicationContext private val context: Context
 ) : AudioCueSpeaker {
-    private val lock = Any()
+    private val engineLock = Any()
     private val audioManager: AudioManager? =
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private var textToSpeech: TextToSpeech? = null
-    private var isReady: Boolean = false
-    private var isInitializing: Boolean = false
-    private val pendingUtterances: MutableList<String> = mutableListOf()
     private var activeFocusRequest: AudioFocusRequest? = null
+    private val tracker = UtterancePlaybackTracker { UUID.randomUUID().toString() }
+
+    public override val isSamplePlaying: Flow<Boolean> = tracker.isSamplePlaying
 
     private val speechAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -39,14 +40,32 @@ public class AndroidAudioCueSpeaker @Inject constructor(
         if (config.headsetOnly && !isHeadsetConnected()) {
             return
         }
-        enqueueAndSpeak(text)
+        handleEnqueueResult(tracker.enqueueRegular(text))
     }
 
     override fun speakSample(config: AudioCueConfig) {
         if (config.headsetOnly && !isHeadsetConnected()) {
             return
         }
-        enqueueAndSpeak(AudioCueSpeechFormatter.SAMPLE_UTTERANCE)
+        handleEnqueueResult(tracker.enqueueSample(AudioCueSpeechFormatter.SAMPLE_UTTERANCE))
+    }
+
+    private fun handleEnqueueResult(result: EnqueueResult) {
+        when (result) {
+            EnqueueResult.Ignored,
+            EnqueueResult.WaitForInit -> Unit
+
+            EnqueueResult.StartInit -> startTtsInitialization()
+            is EnqueueResult.SpeakNow -> speakQueued(result.speech)
+        }
+    }
+
+    private fun startTtsInitialization() {
+        synchronized(engineLock) {
+            textToSpeech = TextToSpeech(context) { status ->
+                onTtsInitialized(status)
+            }
+        }
     }
 
     private fun isHeadsetConnected(): Boolean {
@@ -55,39 +74,18 @@ public class AndroidAudioCueSpeaker @Inject constructor(
         return outputs.any { device -> device.type in HEADSET_OUTPUT_TYPES }
     }
 
-    private fun enqueueAndSpeak(text: String) {
-        synchronized(lock) {
-            if (isReady && textToSpeech != null) {
-                speakNowLocked(text)
-                return
-            }
-            pendingUtterances.add(text)
-            if (isInitializing) {
-                return
-            }
-            isInitializing = true
-            textToSpeech = TextToSpeech(context) { status ->
-                onTtsInitialized(status)
-            }
-        }
-    }
-
     private fun onTtsInitialized(status: Int) {
-        synchronized(lock) {
-            isInitializing = false
+        val queued = synchronized(engineLock) {
             val engine = textToSpeech
             if (status != TextToSpeech.SUCCESS || engine == null) {
-                pendingUtterances.clear()
-                isReady = false
+                tracker.onInitFailed()
                 return
             }
             configureEngine(engine)
-            isReady = true
-            val queued = pendingUtterances.toList()
-            pendingUtterances.clear()
-            for (utterance in queued) {
-                speakNowLocked(utterance)
-            }
+            tracker.onInitSucceeded(AudioCueSpeechFormatter.SAMPLE_UTTERANCE)
+        }
+        for (speech in queued) {
+            speakQueued(speech)
         }
     }
 
@@ -105,30 +103,53 @@ public class AndroidAudioCueSpeaker @Inject constructor(
                 override fun onStart(utteranceId: String?) = Unit
 
                 override fun onDone(utteranceId: String?) {
-                    abandonAudioFocus()
+                    handleUtteranceFinished(utteranceId)
+                }
+
+                override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    handleUtteranceFinished(utteranceId)
                 }
 
                 @Deprecated("Required override for legacy UtteranceProgressListener contract")
                 override fun onError(utteranceId: String?) {
-                    abandonAudioFocus()
+                    handleUtteranceFinished(utteranceId)
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
-                    abandonAudioFocus()
+                    handleUtteranceFinished(utteranceId)
                 }
             }
         )
     }
 
-    private fun speakNowLocked(text: String) {
-        val engine = textToSpeech ?: return
-        requestDuckingAudioFocus()
-        val utteranceId = UUID.randomUUID().toString()
-        engine.speak(text, TextToSpeech.QUEUE_ADD, null, utteranceId)
+    private fun speakQueued(speech: QueuedSpeech) {
+        val dispatchSucceeded = synchronized(engineLock) {
+            val engine = textToSpeech ?: return@synchronized false
+            requestDuckingAudioFocusLocked()
+            val result = engine.speak(
+                speech.text,
+                TextToSpeech.QUEUE_ADD,
+                null,
+                speech.utteranceId
+            )
+            result == TextToSpeech.SUCCESS
+        }
+        if (!dispatchSucceeded) {
+            handleUtteranceFinished(speech.utteranceId)
+        }
     }
 
-    private fun requestDuckingAudioFocus() {
+    private fun handleUtteranceFinished(utteranceId: String?) {
+        if (tracker.onUtteranceFinished(utteranceId)) {
+            abandonAudioFocus()
+        }
+    }
+
+    private fun requestDuckingAudioFocusLocked() {
         val manager = audioManager ?: return
+        if (activeFocusRequest != null) {
+            return
+        }
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(speechAttributes)
             .setOnAudioFocusChangeListener { }
@@ -139,7 +160,7 @@ public class AndroidAudioCueSpeaker @Inject constructor(
 
     private fun abandonAudioFocus() {
         val manager = audioManager ?: return
-        val request = synchronized(lock) {
+        val request = synchronized(engineLock) {
             val current = activeFocusRequest
             activeFocusRequest = null
             current

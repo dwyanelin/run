@@ -41,16 +41,18 @@ public class SettingsViewModel @Inject constructor(
     public val uiState: StateFlow<SettingsUiState> = combine(
         configRepository.observeConfig(),
         runAssistConfigRepository.observeConfig(),
+        audioCueSpeaker.isSamplePlaying,
         backupSlice
-    ) { config, assistConfig, backup ->
-        mapToUiState(config, assistConfig, backup)
+    ) { config, assistConfig, isSamplePlaying, backup ->
+        mapToUiState(config, assistConfig, isSamplePlaying, backup)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = mapToUiState(
             DetectionConfig.default(),
             RunAssistConfig.default(),
-            BackupUiSlice()
+            isSamplePlaying = false,
+            backup = BackupUiSlice()
         )
     )
 
@@ -98,7 +100,11 @@ public class SettingsViewModel @Inject constructor(
                 )
             )
 
-            SettingsUiIntent.OnTestAudioCueClicked -> audioCueSpeaker.speakSample(current)
+            SettingsUiIntent.OnTestAudioCueClicked -> {
+                if (!uiState.value.isSampleAudioPlaying) {
+                    audioCueSpeaker.speakSample(current)
+                }
+            }
             else -> Unit
         }
     }
@@ -297,6 +303,7 @@ public class SettingsViewModel @Inject constructor(
     private fun mapToUiState(
         config: DetectionConfig,
         assistConfig: RunAssistConfig,
+        isSamplePlaying: Boolean,
         backup: BackupUiSlice
     ): SettingsUiState = SettingsUiState(
         runToWalkThresholdKmh = config.runToWalkThresholdKmh,
@@ -307,6 +314,7 @@ public class SettingsViewModel @Inject constructor(
         isDefault = config == DetectionConfig.default(),
         autoLapOption = assistConfig.autoLapOption,
         audioCueConfig = assistConfig.audioCueConfig,
+        isSampleAudioPlaying = isSamplePlaying,
         backupStatus = backup.status,
         pendingExportPayload = backup.pendingExportPayload
     )

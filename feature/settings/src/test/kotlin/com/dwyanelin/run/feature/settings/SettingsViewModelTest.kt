@@ -63,6 +63,8 @@ class SettingsViewModelTest {
     }
 
     private class FakeAudioCueSpeaker : AudioCueSpeaker {
+        val samplePlayingFlow = MutableStateFlow(false)
+        override val isSamplePlaying: Flow<Boolean> = samplePlayingFlow
         var sampleSpeakCount: Int = 0
         var lastSampleConfig: AudioCueConfig? = null
 
@@ -71,6 +73,7 @@ class SettingsViewModelTest {
         override fun speakSample(config: AudioCueConfig) {
             sampleSpeakCount += 1
             lastSampleConfig = config
+            samplePlayingFlow.value = true
         }
     }
 
@@ -235,7 +238,9 @@ class SettingsViewModelTest {
             assertFalse(expectMostRecentItem().audioCueConfig.announceModeTransitions)
 
             viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
+            runCurrent()
             assertEquals(1, speaker.sampleSpeakCount)
+            assertTrue(expectMostRecentItem().isSampleAudioPlaying)
             assertEquals(
                 AudioCueConfig(
                     enabled = true,
@@ -244,6 +249,21 @@ class SettingsViewModelTest {
                 ),
                 speaker.lastSampleConfig
             )
+
+            // Tapping again while sample is still playing is a strict no-op
+            viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
+            viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
+            runCurrent()
+            assertEquals(1, speaker.sampleSpeakCount)
+
+            // Once sample playback completes, tapping triggers sample playback again
+            speaker.samplePlayingFlow.value = false
+            runCurrent()
+            assertFalse(expectMostRecentItem().isSampleAudioPlaying)
+
+            viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
+            runCurrent()
+            assertEquals(2, speaker.sampleSpeakCount)
             cancelAndIgnoreRemainingEvents()
         }
     }
