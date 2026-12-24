@@ -14,6 +14,8 @@ public interface RunAssistConfigRepository {
 }
 
 public interface AudioCueSpeaker {
+    public val isSamplePlaying: Flow<Boolean>
+
     public fun speak(event: AudioCueEvent, config: AudioCueConfig)
 
     public fun speakSample(config: AudioCueConfig)

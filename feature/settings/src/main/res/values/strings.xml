@@ -18,13 +18,14 @@
     <string name="settings_auto_lap_400m">400m</string>
     <string name="settings_auto_lap_1km">1 km</string>
     <string name="settings_auto_lap_2km">2 km</string>
-    <string name="settings_audio_cue_label">耳機語音配速播報</string>
+    <string name="settings_audio_cue_label">語音配速播報</string>
     <string name="settings_audio_cue_hint">100% 離線語音，分段完成時自動壓低音樂並播報配速與距離。</string>
     <string name="settings_audio_headset_only_label">僅連接耳機時播報</string>
     <string name="settings_audio_headset_only_hint">連接藍牙或有線耳機時才播報，避免手機喇叭外放。</string>
     <string name="settings_audio_mode_transition_label">跑走切換時語音提醒</string>
     <string name="settings_audio_mode_transition_hint">自動偵測進入跑步或走路恢復時播報提醒。</string>
     <string name="settings_audio_test_button">試聽語音播報</string>
+    <string name="settings_audio_test_playing">正在播放試聽…</string>
     <string name="settings_section_backup">本機資料與備份</string>
     <string name="settings_backup_hint">所有跑步紀錄與 GPS 軌跡僅儲存在本機；可匯出為 JSON 備份檔妥善保存，或匯入並依紀錄 ID 安全合併（不覆蓋現有紀錄）。</string>
     <string name="settings_backup_export">匯出本機備份（JSON）</string>

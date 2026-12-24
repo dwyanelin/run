@@ -30,6 +30,7 @@ public data class SettingsUiState(
     val isDefault: Boolean = true,
     val autoLapOption: AutoLapOption = AutoLapOption.OFF,
     val audioCueConfig: AudioCueConfig = AudioCueConfig.default(),
+    val isSampleAudioPlaying: Boolean = false,
     val backupStatus: BackupStatus = BackupStatus.Idle,
     val pendingExportPayload: WorkoutBackupPayload? = null
 )
