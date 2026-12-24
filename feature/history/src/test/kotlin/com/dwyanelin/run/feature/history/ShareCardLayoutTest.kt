@@ -93,4 +93,15 @@ class ShareCardLayoutTest {
         assertEquals(safeMidpoint, contentMidpoint, 0.01f)
         assertTrue(plan.contentBottom <= ShareCardLayout.STORY_SAFE_BOTTOM_LIMIT_PX)
     }
+
+    @Test
+    fun `caps 4_5 post split grid to 6 slots placing overflow badge in the 6th slot`() {
+        assertEquals(0 to 0, ShareCardLayout.resolvePostSplitCounts(0, 0))
+        assertEquals(3 to 0, ShareCardLayout.resolvePostSplitCounts(3, 0))
+        assertEquals(6 to 0, ShareCardLayout.resolvePostSplitCounts(6, 0))
+        // 7 total splits -> 5 visible splits + "+2" in slot 6 (2 full rows, symmetric 72px margin)
+        assertEquals(5 to 2, ShareCardLayout.resolvePostSplitCounts(6, 1))
+        // 14 total splits -> 5 visible splits + "+9" in slot 6
+        assertEquals(5 to 9, ShareCardLayout.resolvePostSplitCounts(6, 8))
+    }
 }
