@@ -19,14 +19,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +69,7 @@ import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.Cadence
+import com.dwyanelin.run.core.domain.model.SegmentFilter
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardStyle
 import com.dwyanelin.run.core.domain.service.TrackExportFormat
@@ -182,6 +187,7 @@ public fun SummaryRoute(
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onOpenShareSheet = openShareSheetWithSnapshot,
+        onToggleRunningOnlyFilter = viewModel::onToggleRunningOnlyFilter,
         onExportTrack = viewModel::onExportTrack,
         onRequestDelete = viewModel::onRequestDelete,
         onDismissDeleteDialog = viewModel::onDismissDeleteDialog,
@@ -256,6 +262,7 @@ public fun SummaryScreen(
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onToggleRunningOnlyFilter: () -> Unit = {},
     onExportTrack: (TrackExportFormat) -> Unit = {},
     onMapReady: (GmsGoogleMap) -> Unit = {},
     onMapSizeChanged: (IntSize) -> Unit = {}
@@ -348,6 +355,7 @@ public fun SummaryScreen(
             else -> {
                 SummaryBody(
                     state = state,
+                    onToggleRunningOnlyFilter = onToggleRunningOnlyFilter,
                     onExportTrack = onExportTrack,
                     onMapReady = onMapReady,
                     onMapSizeChanged = onMapSizeChanged,
@@ -363,6 +371,7 @@ public fun SummaryScreen(
 @Composable
 private fun SummaryBody(
     state: SummaryUiState,
+    onToggleRunningOnlyFilter: () -> Unit,
     onExportTrack: (TrackExportFormat) -> Unit,
     onMapReady: (GmsGoogleMap) -> Unit,
     onMapSizeChanged: (IntSize) -> Unit,
@@ -403,18 +412,91 @@ private fun SummaryBody(
             SummaryKpiCard(state = state)
         }
         item(key = "summary_segments_header") {
-            Text(
-                text = stringResource(R.string.summary_segments_header, rows.size),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp)
+            SummarySegmentsHeader(
+                visibleCount = rows.size,
+                totalCount = state.totalSegmentCount,
+                segmentFilter = state.segmentFilter,
+                showFilterChip = state.showRunningFilterChip,
+                onToggleRunningOnlyFilter = onToggleRunningOnlyFilter
             )
         }
         items(items = rows, key = { it.id }) { row ->
-            SegmentBreakdownRow(item = row)
+            SegmentBreakdownRow(
+                item = row,
+                modifier = Modifier.animateItem()
+            )
         }
         item(key = "summary_track_export") {
             SummaryTrackExportCard(onExportTrack = onExportTrack)
+        }
+    }
+}
+
+@Composable
+private fun SummarySegmentsHeader(
+    visibleCount: Int,
+    totalCount: Int,
+    segmentFilter: SegmentFilter,
+    showFilterChip: Boolean,
+    onToggleRunningOnlyFilter: () -> Unit
+) {
+    val isRunningOnly = segmentFilter == SegmentFilter.RUNNING_ONLY
+    val headerText = if (isRunningOnly) {
+        stringResource(R.string.summary_segments_header_filtered, visibleCount, totalCount)
+    } else {
+        stringResource(R.string.summary_segments_header, totalCount)
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = headerText,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        if (showFilterChip) {
+            FilterChip(
+                selected = isRunningOnly,
+                onClick = onToggleRunningOnlyFilter,
+                label = {
+                    Text(
+                        text = stringResource(R.string.summary_filter_running_only),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                },
+                leadingIcon = if (isRunningOnly) {
+                    {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                        )
+                    }
+                } else {
+                    null
+                },
+                shape = CircleShape,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = PureRunSurfaceContainer,
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor = PureRunRunningAccent.copy(alpha = 0.16f),
+                    selectedLabelColor = PureRunRunningAccent,
+                    selectedLeadingIconColor = PureRunRunningAccent
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isRunningOnly,
+                    borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                    selectedBorderColor = PureRunRunningAccent.copy(alpha = 0.55f),
+                    borderWidth = 1.dp,
+                    selectedBorderWidth = 1.dp
+                )
+            )
         }
     }
 }

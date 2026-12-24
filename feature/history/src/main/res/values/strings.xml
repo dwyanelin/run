@@ -23,6 +23,8 @@
     <string name="summary_kpi_running_cadence">純跑步頻</string>
     <string name="summary_steps_value">%1$s 步</string>
     <string name="summary_segments_header">分段明細 (%1$d)</string>
+    <string name="summary_segments_header_filtered">分段明細 (%1$d / %2$d)</string>
+    <string name="summary_filter_running_only">只看跑步</string>
     <string name="summary_segment_label_running">跑步 #%1$d</string>
     <string name="summary_segment_label_walking">走路 #%1$d</string>
     <string name="summary_no_route_points">本次運動無 GPS 軌跡點</string>

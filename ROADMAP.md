@@ -28,5 +28,11 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - 100% offline Bluetooth/wired headphone audio pace cues via Android `TextToSpeech` + `AudioFocus` music ducking (headset-only safeguard by default, announces completed splits and optional Run↔Walk transitions).
   - 100% local Weekly (last 8 weeks) & Monthly (last 6 months) pure running distance bar charts and pace trend line charts integrated inside History via Material 3 segmented tabs.
 
+## v2.1 — Summary Segment Breakdown Filter (Completed)
+- **Spec**: [docs/v2.1-spec.md](docs/v2.1-spec.md)
+- **Focus**:
+  - Inline Material 3 `FilterChip` (`只看跑步`) on the Summary screen's `分段明細` header row with zero extra vertical height, dynamic `(R / N)` count, smooth item transitions, and progressive disclosure (shown only for mixed Run+Walk workouts).
+  - Pure `:core:domain` `SegmentFilter` & `WorkoutSession` filtering contract with 100% Kover line & branch coverage; strictly local to the segment list with zero coupling to the map snapshot or KPIs.
+
 ## v3 — Future Ideas (Not Scheduled Yet)
 - Optional auto-pause toggle when standing still.
