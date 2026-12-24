@@ -28,47 +28,47 @@ class ShareCardLayoutTest {
     }
 
     @Test
-    fun `fits 3 running split rows with 2 KPI rows cleanly inside 9_16 safe zone`() {
+    fun `fits 5 running split rows with 2 KPI rows cleanly inside calibrated 9_16 safe zone`() {
         val plan = ShareCardLayout.computeStoryLayout(
             hasRoute = true,
             kpiRowCount = 2,
-            availableSplitsCount = 3,
+            availableSplitsCount = 5,
             domainOverflowCount = 0
         )
 
         assertEquals(ShareCardLayout.ROUTE_HEIGHT_STORY_SPLITS_TWO_KPI, plan.routeHeight, 0.01f)
-        assertEquals(3, plan.visibleSplitCount)
+        assertEquals(5, plan.visibleSplitCount)
         assertEquals(0, plan.overflowSplitCount)
         assertTrue(plan.topStart >= ShareCardLayout.STORY_TOP_SAFE_PX)
         assertTrue(plan.contentBottom <= ShareCardLayout.STORY_SAFE_BOTTOM_LIMIT_PX)
     }
 
     @Test
-    fun `caps 6 running splits on 2 KPI rows so bottom never enters 15 percent IG safe zone`() {
+    fun `caps overflowing splits on 2 KPI rows to 4 rows plus overflow pill within safe zone`() {
         val plan = ShareCardLayout.computeStoryLayout(
             hasRoute = true,
             kpiRowCount = 2,
             availableSplitsCount = 6,
-            domainOverflowCount = 2
+            domainOverflowCount = 8
         )
 
-        assertTrue(plan.visibleSplitCount in 1..4)
-        assertEquals(2 + (6 - plan.visibleSplitCount), plan.overflowSplitCount)
+        assertEquals(4, plan.visibleSplitCount)
+        assertEquals(10, plan.overflowSplitCount)
         assertTrue(plan.topStart >= ShareCardLayout.STORY_TOP_SAFE_PX)
         assertTrue(plan.contentBottom <= ShareCardLayout.STORY_SAFE_BOTTOM_LIMIT_PX)
     }
 
     @Test
-    fun `shows up to 5 running split rows on 1 KPI row within safe zone`() {
+    fun `shows all 6 running split rows on 1 KPI row within calibrated safe zone`() {
         val plan = ShareCardLayout.computeStoryLayout(
             hasRoute = true,
             kpiRowCount = 1,
-            availableSplitsCount = 5,
+            availableSplitsCount = 6,
             domainOverflowCount = 0
         )
 
         assertEquals(ShareCardLayout.ROUTE_HEIGHT_STORY_SPLITS_ONE_KPI, plan.routeHeight, 0.01f)
-        assertEquals(5, plan.visibleSplitCount)
+        assertEquals(6, plan.visibleSplitCount)
         assertEquals(0, plan.overflowSplitCount)
         assertTrue(plan.topStart >= ShareCardLayout.STORY_TOP_SAFE_PX)
         assertTrue(plan.contentBottom <= ShareCardLayout.STORY_SAFE_BOTTOM_LIMIT_PX)
