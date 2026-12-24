@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.SegmentFilter
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
 import com.dwyanelin.run.core.domain.model.ShareCardConfig
@@ -105,6 +106,21 @@ public class SummaryViewModel @Inject constructor(
         }
     }
 
+    public fun onToggleRunningOnlyFilter() {
+        val session = loadedSession ?: return
+        if (!session.supportsRunningSegmentFilter) {
+            return
+        }
+        val nextFilter = mutableUiState.value.segmentFilter.toggle()
+        val referenceEnd = session.endTimeMillis ?: session.startTimeMillis
+        mutableUiState.update { state ->
+            state.copy(
+                segmentFilter = nextFilter,
+                segments = mapSegmentRows(session, nextFilter, referenceEnd)
+            )
+        }
+    }
+
     public fun onExportTrack(format: TrackExportFormat) {
         val session = loadedSession ?: return
         val xmlContent = trackExporter.export(session, format)
@@ -180,17 +196,7 @@ public class SummaryViewModel @Inject constructor(
         val allPoints = session.segments.flatMap { seg ->
             seg.points.map { pt -> SummaryCoordinate(pt.latitude, pt.longitude) }
         }
-        val segmentRows = session.segments.map { seg ->
-            SummarySegmentUiModel(
-                id = seg.id,
-                type = seg.type,
-                sequenceNumber = seg.sequenceNumberForType,
-                paceText = seg.averagePace(referenceEnd)?.formatWithUnit()
-                    ?: Pace.PLACEHOLDER_WITH_UNIT,
-                distanceText = "${seg.distance.formatKilometers()} km",
-                durationText = DurationFormatter.formatElapsed(seg.durationMillis(referenceEnd))
-            )
-        }
+        val segmentRows = mapSegmentRows(session, SegmentFilter.ALL, referenceEnd)
         return SummaryUiState(
             isLoading = false,
             notFound = false,
@@ -217,7 +223,26 @@ public class SummaryViewModel @Inject constructor(
             polylines = polylines,
             allPoints = allPoints,
             segments = segmentRows,
-            runningSegmentCount = session.segments.count { it.type == SegmentType.RUNNING }
+            totalSegmentCount = session.segments.size,
+            segmentFilter = SegmentFilter.ALL,
+            showRunningFilterChip = session.supportsRunningSegmentFilter,
+            runningSegmentCount = session.segmentsFor(SegmentFilter.RUNNING_ONLY).size
+        )
+    }
+
+    private fun mapSegmentRows(
+        session: WorkoutSession,
+        filter: SegmentFilter,
+        referenceEnd: Long
+    ): List<SummarySegmentUiModel> = session.segmentsFor(filter).map { seg ->
+        SummarySegmentUiModel(
+            id = seg.id,
+            type = seg.type,
+            sequenceNumber = seg.sequenceNumberForType,
+            paceText = seg.averagePace(referenceEnd)?.formatWithUnit()
+                ?: Pace.PLACEHOLDER_WITH_UNIT,
+            distanceText = "${seg.distance.formatKilometers()} km",
+            durationText = DurationFormatter.formatElapsed(seg.durationMillis(referenceEnd))
         )
     }
 

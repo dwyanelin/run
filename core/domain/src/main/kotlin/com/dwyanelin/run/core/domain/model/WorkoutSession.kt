@@ -44,6 +44,15 @@ public class WorkoutSession(
     public val totalRunningSteps: Int
         get() = segments.filter { it.type == SegmentType.RUNNING }.sumOf { it.stepCount }
 
+    public val supportsRunningSegmentFilter: Boolean
+        get() = segments.any { it.type == SegmentType.RUNNING } &&
+            segments.any { it.type == SegmentType.WALKING }
+
+    public fun segmentsFor(filter: SegmentFilter): List<WorkoutSegment> = when (filter) {
+        SegmentFilter.ALL -> segments
+        SegmentFilter.RUNNING_ONLY -> segments.filter { it.type == SegmentType.RUNNING }
+    }
+
     public fun totalDurationMillis(currentTimeMillis: Long): Long {
         val effectiveEnd = endTimeMillis ?: currentTimeMillis
         return max(0L, effectiveEnd - startTimeMillis)

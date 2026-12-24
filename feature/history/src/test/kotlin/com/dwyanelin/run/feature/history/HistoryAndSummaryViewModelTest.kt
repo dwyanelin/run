@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.dwyanelin.run.core.domain.model.Distance
 import com.dwyanelin.run.core.domain.model.GeoPoint
+import com.dwyanelin.run.core.domain.model.SegmentFilter
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
 import com.dwyanelin.run.core.domain.model.ShareCardStyle
@@ -283,4 +284,97 @@ class HistoryAndSummaryViewModelTest {
             vm.onTrackExportLaunched()
             assertNull(vm.uiState.value.pendingTrackExport)
         }
+
+    @Test
+    fun `summary viewmodel filters running segments for mixed sessions without altering map`() =
+        runTest {
+            val base = sampleSession()
+            val run2 = WorkoutSegment(
+                id = "run-2",
+                orderIndex = 2,
+                type = SegmentType.RUNNING,
+                sequenceNumberForType = 2,
+                startTimeMillis = 1_700_000_690_000L,
+                endTimeMillis = 1_700_001_050_000L,
+                points = listOf(
+                    GeoPoint(25.0465, 121.5654, 4f, 2.8f, 1_700_000_690_000L),
+                    GeoPoint(25.0555, 121.5654, 4f, 2.8f, 1_700_001_050_000L)
+                ),
+                distance = Distance.ofKilometers(1.0),
+                stepCount = 1_080
+            )
+            val mixedSession = WorkoutSession(
+                id = "mixed-1",
+                startTimeMillis = base.startTimeMillis,
+                endTimeMillis = 1_700_001_050_000L,
+                segments = base.segments + run2
+            )
+            val repo = FakeWorkoutRepository(listOf(mixedSession))
+            val mixedVm = SummaryViewModel(
+                SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "mixed-1")),
+                repo
+            )
+            runCurrent()
+
+            assertEquals(SegmentFilter.ALL, mixedVm.uiState.value.segmentFilter)
+            assertTrue(mixedVm.uiState.value.showRunningFilterChip)
+            assertEquals(3, mixedVm.uiState.value.totalSegmentCount)
+            assertEquals(
+                listOf("run-1", "walk-1", "run-2"),
+                mixedVm.uiState.value.segments.map { it.id }
+            )
+            assertEquals(3, mixedVm.uiState.value.polylines.size)
+
+            mixedVm.onToggleRunningOnlyFilter()
+            assertEquals(SegmentFilter.RUNNING_ONLY, mixedVm.uiState.value.segmentFilter)
+            assertEquals(3, mixedVm.uiState.value.totalSegmentCount)
+            assertEquals(listOf("run-1", "run-2"), mixedVm.uiState.value.segments.map { it.id })
+            assertEquals(listOf(1, 2), mixedVm.uiState.value.segments.map { it.sequenceNumber })
+            assertEquals(3, mixedVm.uiState.value.polylines.size)
+
+            mixedVm.onToggleRunningOnlyFilter()
+            assertEquals(SegmentFilter.ALL, mixedVm.uiState.value.segmentFilter)
+            assertEquals(
+                listOf("run-1", "walk-1", "run-2"),
+                mixedVm.uiState.value.segments.map { it.id }
+            )
+        }
+
+    @Test
+    fun `summary viewmodel hides running filter chip for single-type workouts`() = runTest {
+        val base = sampleSession()
+        val runningOnlySession = WorkoutSession(
+            id = "run-only-1",
+            startTimeMillis = base.startTimeMillis,
+            endTimeMillis = 1_700_000_390_000L,
+            segments = listOf(base.segments.first())
+        )
+        val walkingOnlySession = WorkoutSession(
+            id = "walk-only-1",
+            startTimeMillis = 1_700_000_390_000L,
+            endTimeMillis = 1_700_000_690_000L,
+            segments = listOf(base.segments.last())
+        )
+        val repo = FakeWorkoutRepository(listOf(runningOnlySession, walkingOnlySession))
+
+        val runOnlyVm = SummaryViewModel(
+            SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "run-only-1")),
+            repo
+        )
+        runCurrent()
+        assertFalse(runOnlyVm.uiState.value.showRunningFilterChip)
+        runOnlyVm.onToggleRunningOnlyFilter()
+        assertEquals(SegmentFilter.ALL, runOnlyVm.uiState.value.segmentFilter)
+        assertEquals(1, runOnlyVm.uiState.value.segments.size)
+
+        val walkOnlyVm = SummaryViewModel(
+            SavedStateHandle(mapOf(SummaryViewModel.ARG_SESSION_ID to "walk-only-1")),
+            repo
+        )
+        runCurrent()
+        assertFalse(walkOnlyVm.uiState.value.showRunningFilterChip)
+        walkOnlyVm.onToggleRunningOnlyFilter()
+        assertEquals(SegmentFilter.ALL, walkOnlyVm.uiState.value.segmentFilter)
+        assertEquals(1, walkOnlyVm.uiState.value.segments.size)
+    }
 }

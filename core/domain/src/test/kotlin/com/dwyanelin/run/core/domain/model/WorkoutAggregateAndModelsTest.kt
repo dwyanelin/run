@@ -331,4 +331,57 @@ class WorkoutAggregateAndModelsTest {
             UpdateCheckResult.UnavailableOutsidePlay
         )
     }
+
+    @Test
+    fun `segment filter toggles and filters mixed running-only and walking-only sessions`() {
+        assertEquals(SegmentFilter.RUNNING_ONLY, SegmentFilter.ALL.toggle())
+        assertEquals(SegmentFilter.ALL, SegmentFilter.RUNNING_ONLY.toggle())
+        assertEquals(2, SegmentFilter.entries.size)
+        assertEquals(SegmentFilter.ALL, SegmentFilter.valueOf("ALL"))
+
+        val run1 = WorkoutSegment(
+            id = "run-1",
+            orderIndex = 0,
+            type = SegmentType.RUNNING,
+            sequenceNumberForType = 1,
+            startTimeMillis = 1_000L,
+            endTimeMillis = 61_000L,
+            points = listOf(pointAt(0.0, 1_000L), pointAt(200.0, 61_000L)),
+            distance = Distance.ofMeters(200.0)
+        )
+        val walk1 = WorkoutSegment(
+            id = "walk-1",
+            orderIndex = 1,
+            type = SegmentType.WALKING,
+            sequenceNumberForType = 1,
+            startTimeMillis = 61_000L,
+            endTimeMillis = 121_000L,
+            points = listOf(pointAt(200.0, 61_000L), pointAt(260.0, 121_000L)),
+            distance = Distance.ofMeters(60.0)
+        )
+        val run2 = WorkoutSegment(
+            id = "run-2",
+            orderIndex = 2,
+            type = SegmentType.RUNNING,
+            sequenceNumberForType = 2,
+            startTimeMillis = 121_000L,
+            endTimeMillis = 181_000L,
+            points = listOf(pointAt(260.0, 121_000L), pointAt(460.0, 181_000L)),
+            distance = Distance.ofMeters(200.0)
+        )
+
+        val mixedSession = WorkoutSession("mixed", 1_000L, 181_000L, listOf(run1, walk1, run2))
+        assertTrue(mixedSession.supportsRunningSegmentFilter)
+        assertEquals(listOf(run1, walk1, run2), mixedSession.segmentsFor(SegmentFilter.ALL))
+        assertEquals(listOf(run1, run2), mixedSession.segmentsFor(SegmentFilter.RUNNING_ONLY))
+
+        val runningOnlySession = WorkoutSession("run-only", 1_000L, 61_000L, listOf(run1))
+        assertFalse(runningOnlySession.supportsRunningSegmentFilter)
+        assertEquals(listOf(run1), runningOnlySession.segmentsFor(SegmentFilter.RUNNING_ONLY))
+
+        val walkingOnlySession = WorkoutSession("walk-only", 61_000L, 121_000L, listOf(walk1))
+        assertFalse(walkingOnlySession.supportsRunningSegmentFilter)
+        assertEquals(listOf(walk1), walkingOnlySession.segmentsFor(SegmentFilter.ALL))
+        assertTrue(walkingOnlySession.segmentsFor(SegmentFilter.RUNNING_ONLY).isEmpty())
+    }
 }

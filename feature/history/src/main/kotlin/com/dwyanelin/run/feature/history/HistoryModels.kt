@@ -1,6 +1,7 @@
 package com.dwyanelin.run.feature.history
 
 import com.dwyanelin.run.core.domain.model.Cadence
+import com.dwyanelin.run.core.domain.model.SegmentFilter
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.ShareCardConfig
 import com.dwyanelin.run.core.domain.model.ShareCardContent
@@ -86,6 +87,9 @@ public data class SummaryUiState(
     val polylines: List<SummaryPolylineUiModel> = emptyList(),
     val allPoints: List<SummaryCoordinate> = emptyList(),
     val segments: List<SummarySegmentUiModel> = emptyList(),
+    val totalSegmentCount: Int = 0,
+    val segmentFilter: SegmentFilter = SegmentFilter.ALL,
+    val showRunningFilterChip: Boolean = false,
     val runningSegmentCount: Int = 0,
     val isShareSheetVisible: Boolean = false,
     val shareConfig: ShareCardConfig = ShareCardConfig.defaultFor(0),
