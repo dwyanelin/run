@@ -33,9 +33,25 @@ internal object ShareCardLayout {
     const val STORY_SPLIT_ROW_HEIGHT: Float = 72f
     const val STORY_SPLIT_ROW_GAP: Float = 12f
     const val STORY_OVERFLOW_PILL_HEIGHT: Float = 54f
+    const val POST_MAX_SPLIT_SLOTS: Int = 6
 
     private const val HALF_DIVISOR: Float = 2f
     private const val TWO_KPI_ROWS: Int = 2
+
+    fun resolvePostSplitCounts(
+        availableSplitsCount: Int,
+        domainOverflowCount: Int
+    ): Pair<Int, Int> = when {
+        availableSplitsCount <= 0 -> 0 to 0
+        domainOverflowCount == 0 && availableSplitsCount <= POST_MAX_SPLIT_SLOTS ->
+            availableSplitsCount to 0
+
+        else -> {
+            val visibleCount = minOf(availableSplitsCount, POST_MAX_SPLIT_SLOTS - 1)
+            val totalOverflow = domainOverflowCount + (availableSplitsCount - visibleCount)
+            visibleCount to totalOverflow
+        }
+    }
 
     fun computeStoryLayout(
         hasRoute: Boolean,
