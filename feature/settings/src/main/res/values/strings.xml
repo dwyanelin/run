@@ -7,7 +7,7 @@
     <string name="settings_run_to_walk_label">跑 → 走速度門檻</string>
     <string name="settings_walk_to_run_label">走 → 跑速度門檻</string>
     <string name="settings_threshold_speed_pace">%1$.1f km/h · 約 %2$s</string>
-    <string name="settings_debounce_label">防抖確認秒數</string>
+    <string name="settings_debounce_label">防誤判確認秒數</string>
     <string name="settings_debounce_value">%1$d 秒</string>
     <string name="settings_debounce_hint">速度連續越過門檻達設定秒數後才確認切段，並回溯切在開始變速的時間點。</string>
     <string name="settings_reset_default">恢復預設值</string>
