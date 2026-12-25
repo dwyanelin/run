@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.dwyanelin.run.core.domain.model.ActiveRunSnapshot
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.PowerSaveLocationImpact
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.StepCountFormatter
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.Clock
+import com.dwyanelin.run.core.domain.port.PowerSaveMonitor
 import com.dwyanelin.run.core.domain.service.ActivityStateMachine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -26,6 +28,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 public class RunViewModel @Inject constructor(
     private val activeRunController: ActiveRunController,
+    private val powerSaveMonitor: PowerSaveMonitor,
     private val clock: Clock
 ) : ViewModel() {
     private data class LocalViewFlags(
@@ -41,13 +44,18 @@ public class RunViewModel @Inject constructor(
 
     public val uiState: StateFlow<RunUiState> = combine(
         activeRunController.snapshot,
+        powerSaveMonitor.locationImpact,
         localFlags
-    ) { snapshot, flags ->
-        mapToUiState(snapshot, flags)
+    ) { snapshot, powerSaveImpact, flags ->
+        mapToUiState(snapshot, powerSaveImpact, flags)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = mapToUiState(activeRunController.snapshot.value, localFlags.value)
+        initialValue = mapToUiState(
+            snapshot = activeRunController.snapshot.value,
+            powerSaveImpact = powerSaveMonitor.locationImpact.value,
+            flags = localFlags.value
+        )
     )
 
     init {
@@ -58,8 +66,10 @@ public class RunViewModel @Inject constructor(
 
     public fun onIntent(intent: RunUiIntent) {
         when (intent) {
-            is RunUiIntent.OnPermissionsEvaluated ->
+            is RunUiIntent.OnPermissionsEvaluated -> {
                 activeRunController.onPermissionsChanged(intent.locationGranted)
+                powerSaveMonitor.refresh()
+            }
 
             is RunUiIntent.OnStartRunClicked -> handleStartClicked(intent.locationGranted)
 
@@ -148,12 +158,17 @@ public class RunViewModel @Inject constructor(
         }
     }
 
-    private fun mapToUiState(snapshot: ActiveRunSnapshot, flags: LocalViewFlags): RunUiState {
+    private fun mapToUiState(
+        snapshot: ActiveRunSnapshot,
+        powerSaveImpact: PowerSaveLocationImpact,
+        flags: LocalViewFlags
+    ): RunUiState {
         val activeSession = snapshot.activeSession
         val metrics = snapshot.liveMetrics
         val currentCoord = snapshot.latestLocation?.let {
             LatLngCoordinate(latitude = it.latitude, longitude = it.longitude)
         }
+        val showBatterySaverWarning = powerSaveImpact.requiresWarning
 
         if (activeSession == null || metrics == null) {
             return RunUiState(
@@ -161,6 +176,7 @@ public class RunViewModel @Inject constructor(
                 currentLocation = currentCoord,
                 isWorkoutActive = false,
                 showPermissionRationale = flags.showPermissionRationale,
+                showBatterySaverWarning = showBatterySaverWarning,
                 isAutoFollowingUser = flags.isAutoFollowingUser,
                 completedSessionIdToNavigate = flags.completedSessionIdToNavigate
             )
@@ -199,6 +215,7 @@ public class RunViewModel @Inject constructor(
             polylines = polylines,
             segments = segmentItems,
             showPermissionRationale = flags.showPermissionRationale,
+            showBatterySaverWarning = showBatterySaverWarning,
             isSegmentSheetExpanded = flags.isSegmentSheetExpanded,
             isAutoFollowingUser = flags.isAutoFollowingUser,
             completedSessionIdToNavigate = flags.completedSessionIdToNavigate

@@ -16,6 +16,7 @@ import com.dwyanelin.run.core.data.location.AndroidStepStream
 import com.dwyanelin.run.core.data.location.ForegroundServiceBridge
 import com.dwyanelin.run.core.data.location.FusedLocationStream
 import com.dwyanelin.run.core.data.location.RunSessionCoordinator
+import com.dwyanelin.run.core.data.power.AndroidPowerSaveMonitor
 import com.dwyanelin.run.core.data.preferences.DataStoreDetectionConfigRepository
 import com.dwyanelin.run.core.data.preferences.DataStoreRunAssistConfigRepository
 import com.dwyanelin.run.core.data.updater.GooglePlayAppUpdateClient
@@ -27,6 +28,7 @@ import com.dwyanelin.run.core.domain.port.AppUpdateRepository
 import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.LocationStream
+import com.dwyanelin.run.core.domain.port.PowerSaveMonitor
 import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.StepStream
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
@@ -79,6 +81,10 @@ public abstract class DataBindsModule {
     @Binds
     @Singleton
     public abstract fun bindStepStream(impl: AndroidStepStream): StepStream
+
+    @Binds
+    @Singleton
+    public abstract fun bindPowerSaveMonitor(impl: AndroidPowerSaveMonitor): PowerSaveMonitor
 
     @Binds
     @Singleton

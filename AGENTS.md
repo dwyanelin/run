@@ -8,8 +8,9 @@ This file is the authoritative engineering rulebook for this repository. Every c
   - Always read `docs/v1-spec.md` before designing or implementing any v1 feature; it is the single source of truth for behavior, domain rules, and acceptance criteria.
   - See `ROADMAP.md` for multi-version scope and future milestones.
 - **Language**:
-  - Communicate with the user in **Traditional Chinese (繁體中文)**.
-  - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and technical docs in **English** (except user-facing Traditional Chinese UI strings in `strings.xml` and product docs where specified).
+  - Communicate with the user in **Taiwan Traditional Chinese (台灣繁體中文 / `zh-TW`)**.
+  - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and technical docs in **English** (except user-facing **Taiwan Traditional Chinese** UI strings in `strings.xml` and product docs where specified).
+  - All user-facing UI strings MUST strictly follow **Taiwan Traditional Chinese (`zh-TW`)** conventions and terminology (e.g., `鎖定螢幕`, `背景`, `本機`, `網路`, `預設`, `應用程式`), avoiding Mainland China terms (e.g., `鎖屏`, `後台`, `本地`, `網絡`, `默認`, `應用`).
 
 ## 2. Tech Stack (Fixed for v1)
 - **Platform**: Native Android (Kotlin, single-platform).
@@ -50,6 +51,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
 - **Dark Mode First**: OLED-friendly dark surface hierarchy (`#0E1116` / Material 3 dark tonal surfaces) with high outdoor contrast (WCAG AA+ for primary metrics).
 - **Tabular Numerals**: All live changing numeric metrics (pace, distance, timer) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
 - **Zero Friction**: App opens directly to the ready-to-run state. Never add login gates, onboarding wizards, permission nag walls before needed, or ads.
+- **Progressive Disclosure & Non-Blocking Guards**: Contextual warnings (such as Battery Saver GPS alerts) appear strictly when the condition is active, never block primary flows, avoid shifting active dashboard controls, and provide a direct one-tap resolution shortcut.
 - **Mistake Prevention**: Ending an active run requires a **long-press** gesture with visual progress feedback; deleting a workout requires explicit confirmation.
 
 ## 5. Quality Gates & Engineering SOP (Non-Negotiable)

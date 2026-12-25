@@ -34,5 +34,12 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - Inline Material 3 `FilterChip` (`只看跑步`) on the Summary screen's `分段明細` header row with zero extra vertical height, dynamic `(R / N)` count, smooth item transitions, and progressive disclosure (shown only for mixed Run+Walk workouts).
   - Pure `:core:domain` `SegmentFilter` & `WorkoutSession` filtering contract with 100% Kover line & branch coverage; strictly local to the segment list with zero coupling to the map snapshot or KPIs.
 
+## v2.2 — Battery Saver Screen-Off GPS Guard (Completed)
+- **Spec**: [docs/v2.2-spec.md](docs/v2.2-spec.md)
+- **Focus**:
+  - Real-time system Battery Saver monitoring (`PowerManager.isPowerSaveMode` + `ACTION_POWER_SAVE_MODE_CHANGED`) via `:core:domain` `PowerSaveMonitor` port and `:core:data` adapter.
+  - Non-blocking Material 3 warning banner on the Run screen (`省電模式可能暫停鎖定螢幕 GPS` + one-tap `前往關閉` shortcut to system Battery Saver settings) and synchronized ongoing workout notification warning; 100% invisible when Battery Saver is off.
+  - Explicit Taiwan Traditional Chinese (`zh-TW`) UI copy standards codified in `AGENTS.md`.
+
 ## v3 — Future Ideas (Not Scheduled Yet)
 - Optional auto-pause toggle when standing still.

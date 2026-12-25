@@ -38,6 +38,7 @@ public data class RunUiState(
     val polylines: List<SegmentPolylineUiModel> = emptyList(),
     val segments: List<SegmentItemUiModel> = emptyList(),
     val showPermissionRationale: Boolean = false,
+    val showBatterySaverWarning: Boolean = false,
     val isSegmentSheetExpanded: Boolean = false,
     val isAutoFollowingUser: Boolean = true,
     val completedSessionIdToNavigate: String? = null
