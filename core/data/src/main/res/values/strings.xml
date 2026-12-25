@@ -6,6 +6,6 @@
     <string name="notification_title_running">跑步中 #%1$d · %2$s</string>
     <string name="notification_title_walking">走路中 #%1$d · 跑步配速已凍結 (%2$s)</string>
     <string name="notification_content_metrics">總距離 %1$s km · 總時間 %2$s</string>
-    <string name="notification_content_metrics_power_save">總距離 %1$s km · 總時間 %2$s · 省電模式可能暫停鎖定螢幕 GPS</string>
-    <string name="notification_power_save_warning">省電模式可能暫停鎖定螢幕 GPS</string>
+    <string name="notification_content_metrics_power_save">總距離 %1$s km · 總時間 %2$s · 省電模式可能在鎖定螢幕時暫停 GPS</string>
+    <string name="notification_power_save_warning">省電模式可能在鎖定螢幕時暫停 GPS</string>
 </resources>

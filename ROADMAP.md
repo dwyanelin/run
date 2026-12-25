@@ -38,7 +38,7 @@ High-level version plan for this project. Detailed requirements, domain rules, a
 - **Spec**: [docs/v2.2-spec.md](docs/v2.2-spec.md)
 - **Focus**:
   - Real-time system Battery Saver monitoring (`PowerManager.isPowerSaveMode` + `ACTION_POWER_SAVE_MODE_CHANGED`) via `:core:domain` `PowerSaveMonitor` port and `:core:data` adapter.
-  - Non-blocking Material 3 warning banner on the Run screen (`省電模式可能暫停鎖定螢幕 GPS` + one-tap `前往關閉` shortcut to system Battery Saver settings) and synchronized ongoing workout notification warning; 100% invisible when Battery Saver is off.
+  - Non-blocking Material 3 warning banner on the Run screen (`省電模式可能在鎖定螢幕時暫停 GPS` + one-tap `前往關閉` shortcut to system Battery Saver settings) and synchronized ongoing workout notification warning; 100% invisible when Battery Saver is off.
   - Explicit Taiwan Traditional Chinese (`zh-TW`) UI copy standards codified in `AGENTS.md`.
 
 ## v3 — Future Ideas (Not Scheduled Yet)
