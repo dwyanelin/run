@@ -7,11 +7,13 @@ import com.dwyanelin.run.core.domain.model.GeoPoint
 import com.dwyanelin.run.core.domain.model.GpsReadiness
 import com.dwyanelin.run.core.domain.model.LiveRunMetrics
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.PowerSaveLocationImpact
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.model.WorkoutSegment
 import com.dwyanelin.run.core.domain.model.WorkoutSession
 import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.Clock
+import com.dwyanelin.run.core.domain.port.PowerSaveMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +75,16 @@ class RunViewModelTest {
         }
     }
 
+    private class FakePowerSaveMonitor : PowerSaveMonitor {
+        val mutableImpact = MutableStateFlow(PowerSaveLocationImpact.NONE)
+        override val locationImpact: StateFlow<PowerSaveLocationImpact> = mutableImpact
+        var refreshCount: Int = 0
+
+        override fun refresh() {
+            refreshCount += 1
+        }
+    }
+
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -86,7 +98,8 @@ class RunViewModelTest {
     @Test
     fun `handles runtime permissions rationale and auto-start on grant`() = runTest {
         val controller = FakeActiveRunController()
-        val viewModel = RunViewModel(controller, Clock { 61_000L })
+        val powerSaveMonitor = FakePowerSaveMonitor()
+        val viewModel = RunViewModel(controller, powerSaveMonitor, Clock { 61_000L })
         runCurrent()
         assertEquals(1, controller.recoverCount)
 
@@ -124,7 +137,7 @@ class RunViewModelTest {
     @Test
     fun `maps active walking freeze polylines map recenter and stop navigation`() = runTest {
         val controller = FakeActiveRunController()
-        val viewModel = RunViewModel(controller, Clock { 61_000L })
+        val viewModel = RunViewModel(controller, FakePowerSaveMonitor(), Clock { 61_000L })
         runCurrent()
 
         viewModel.uiState.test {
@@ -204,7 +217,7 @@ class RunViewModelTest {
     @Test
     fun `triggers manual next segment and clears visual cooldown after two seconds`() = runTest {
         val controller = FakeActiveRunController()
-        val viewModel = RunViewModel(controller, Clock { 61_000L })
+        val viewModel = RunViewModel(controller, FakePowerSaveMonitor(), Clock { 61_000L })
         runCurrent()
 
         viewModel.uiState.test {
@@ -249,4 +262,30 @@ class RunViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `surfaces non-blocking battery saver warning dynamically and refreshes on resume`() =
+        runTest {
+            val controller = FakeActiveRunController()
+            val powerSaveMonitor = FakePowerSaveMonitor()
+            val viewModel = RunViewModel(controller, powerSaveMonitor, Clock { 61_000L })
+            runCurrent()
+
+            viewModel.uiState.test {
+                assertFalse(awaitItem().showBatterySaverWarning)
+
+                powerSaveMonitor.mutableImpact.value = PowerSaveLocationImpact.SCREEN_OFF_RESTRICTED
+                runCurrent()
+                assertTrue(expectMostRecentItem().showBatterySaverWarning)
+
+                viewModel.onIntent(RunUiIntent.OnPermissionsEvaluated(locationGranted = true))
+                runCurrent()
+                assertEquals(1, powerSaveMonitor.refreshCount)
+
+                powerSaveMonitor.mutableImpact.value = PowerSaveLocationImpact.NONE
+                runCurrent()
+                assertFalse(expectMostRecentItem().showBatterySaverWarning)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }
