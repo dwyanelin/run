@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -130,6 +131,7 @@ public fun RunRoute(
         onStartClicked = requestPermissionsForStart,
         onRetryPermissionClicked = requestPermissionsForStart,
         onOpenSystemSettingsClicked = { openAppSystemSettings(context) },
+        onOpenBatterySaverSettingsClicked = { openBatterySaverSettings(context) },
         onNavigateToHistory = onNavigateToHistory,
         onNavigateToSettings = onNavigateToSettings,
         onStepPillClicked = handleDegradedStepPillClicked,
@@ -157,7 +159,8 @@ public fun RunDashboardScreen(
     onNextSegmentClicked: () -> Unit,
     onLongPressStopConfirmed: () -> Unit,
     modifier: Modifier = Modifier,
-    onStepPillClicked: () -> Unit = {}
+    onStepPillClicked: () -> Unit = {},
+    onOpenBatterySaverSettingsClicked: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -179,15 +182,25 @@ public fun RunDashboardScreen(
                 onRecenterClicked = onRecenterClicked
             )
 
-            RunTopOverlayBar(
-                gpsReadiness = state.gpsReadiness,
-                isWorkoutActive = state.isWorkoutActive,
-                totalStepsDisplay = state.totalStepsDisplay,
-                onNavigateToHistory = onNavigateToHistory,
-                onNavigateToSettings = onNavigateToSettings,
-                onStepPillClicked = onStepPillClicked,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+            ) {
+                RunTopOverlayBar(
+                    gpsReadiness = state.gpsReadiness,
+                    isWorkoutActive = state.isWorkoutActive,
+                    totalStepsDisplay = state.totalStepsDisplay,
+                    onNavigateToHistory = onNavigateToHistory,
+                    onNavigateToSettings = onNavigateToSettings,
+                    onStepPillClicked = onStepPillClicked
+                )
+                AnimatedVisibility(visible = state.showBatterySaverWarning) {
+                    BatterySaverWarningBanner(
+                        onOpenBatterySaverSettings = onOpenBatterySaverSettingsClicked
+                    )
+                }
+            }
         }
 
         if (state.isWorkoutActive) {
@@ -247,4 +260,19 @@ private fun openAppSystemSettings(context: Context) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     context.startActivity(intent)
+}
+
+private fun openBatterySaverSettings(context: Context) {
+    val candidates = listOf(
+        Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+        Intent(Intent.ACTION_POWER_USAGE_SUMMARY),
+        Intent(Settings.ACTION_SETTINGS)
+    )
+    for (candidate in candidates) {
+        candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = runCatching { context.startActivity(candidate) }.isSuccess
+        if (launched) {
+            return
+        }
+    }
 }

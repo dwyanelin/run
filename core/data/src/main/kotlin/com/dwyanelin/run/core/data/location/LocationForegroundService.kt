@@ -14,17 +14,23 @@ import com.dwyanelin.run.core.data.R
 import com.dwyanelin.run.core.domain.model.ActiveRunSnapshot
 import com.dwyanelin.run.core.domain.model.DurationFormatter
 import com.dwyanelin.run.core.domain.model.Pace
+import com.dwyanelin.run.core.domain.model.PowerSaveLocationImpact
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.dwyanelin.run.core.domain.port.ActiveRunController
+import com.dwyanelin.run.core.domain.port.PowerSaveMonitor
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 public class LocationForegroundService : LifecycleService() {
     @Inject
     public lateinit var activeRunController: ActiveRunController
+
+    @Inject
+    public lateinit var powerSaveMonitor: PowerSaveMonitor
 
     private var notificationJob: Job? = null
 
@@ -35,7 +41,13 @@ public class LocationForegroundService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        startForegroundSafely(buildNotification(activeRunController.snapshot.value))
+        powerSaveMonitor.refresh()
+        startForegroundSafely(
+            buildNotification(
+                snapshot = activeRunController.snapshot.value,
+                powerSaveImpact = powerSaveMonitor.locationImpact.value
+            )
+        )
 
         if (intent == null || intent.action == ACTION_START_TRACKING) {
             lifecycleScope.launch {
@@ -57,10 +69,15 @@ public class LocationForegroundService : LifecycleService() {
             return
         }
         notificationJob = lifecycleScope.launch {
-            activeRunController.snapshot.collect { snap ->
+            combine(
+                activeRunController.snapshot,
+                powerSaveMonitor.locationImpact
+            ) { snap, powerSaveImpact ->
+                snap to powerSaveImpact
+            }.collect { (snap, powerSaveImpact) ->
                 if (snap.activeSession != null) {
                     val manager = getSystemService(NotificationManager::class.java)
-                    manager?.notify(NOTIFICATION_ID, buildNotification(snap))
+                    manager?.notify(NOTIFICATION_ID, buildNotification(snap, powerSaveImpact))
                 }
             }
         }
@@ -93,7 +110,10 @@ public class LocationForegroundService : LifecycleService() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(snapshot: ActiveRunSnapshot): Notification {
+    private fun buildNotification(
+        snapshot: ActiveRunSnapshot,
+        powerSaveImpact: PowerSaveLocationImpact
+    ): Notification {
         val metrics = snapshot.liveMetrics
         val title = if (metrics == null) {
             getString(R.string.notification_workout_starting)
@@ -116,14 +136,26 @@ public class LocationForegroundService : LifecycleService() {
                     )
             }
         }
-        val content = if (metrics == null) {
-            getString(R.string.notification_channel_workout_desc)
-        } else {
-            getString(
-                R.string.notification_content_metrics,
-                metrics.totalDistance.formatKilometers(),
-                DurationFormatter.formatElapsed(metrics.totalElapsedMillis)
-            )
+        val content = when {
+            metrics == null && powerSaveImpact.requiresWarning ->
+                getString(R.string.notification_power_save_warning)
+
+            metrics == null ->
+                getString(R.string.notification_channel_workout_desc)
+
+            powerSaveImpact.requiresWarning ->
+                getString(
+                    R.string.notification_content_metrics_power_save,
+                    metrics.totalDistance.formatKilometers(),
+                    DurationFormatter.formatElapsed(metrics.totalElapsedMillis)
+                )
+
+            else ->
+                getString(
+                    R.string.notification_content_metrics,
+                    metrics.totalDistance.formatKilometers(),
+                    DurationFormatter.formatElapsed(metrics.totalElapsedMillis)
+                )
         }
 
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
@@ -138,7 +170,7 @@ public class LocationForegroundService : LifecycleService() {
             )
         }
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_run)
             .setContentTitle(title)
             .setContentText(content)
@@ -149,7 +181,10 @@ public class LocationForegroundService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_WORKOUT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .build()
+        if (powerSaveImpact.requiresWarning) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(content))
+        }
+        return builder.build()
     }
 
     public companion object {
