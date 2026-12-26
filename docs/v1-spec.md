@@ -1,11 +1,11 @@
 # v1 Product & Technical Specification
 
-> **Status**: Finalized & Ready for Implementation (2026-12-11)  
+> **Status**: Completed (2026-12-11)  
 > **App Name**: `PureRun`  
 > **Application ID**: `com.dwyanelin.run`  
 > **Target Platform**: Android (Native Kotlin + Jetpack Compose + Material 3; `minSdk = 31`, `compileSdk = 36`, `targetSdk = 36`; primary device: Android 17)  
 > **Repository & Distribution**: Public GitHub (`dwyanelin/run`) → Signed AAB auto-deployed to Google Play Internal Testing + Google Play In-App Updates  
-> **GCP Project (Maps SDK)**: Dedicated project (e.g., `dwyane-purerun`) linked to Billing Account `01F6AD-24019C-D5461D` (`台新gogo`)
+> **GCP Project (Maps SDK)**: Dedicated personal GCP project with Maps SDK for Android enabled
 
 ---
 
@@ -171,7 +171,7 @@ A personal, distraction-free Android running app built to eliminate the bloat of
 Each milestone MUST be developed on a short-lived branch (`feat/m<N>-...`), verified locally (pre-commit + full tests), opened as a GitHub PR, verified green by GitHub Actions PR CI, and squash-merged to `main`.
 
 1. **M0 — Repo, Cloud Infra & Quality Foundation**:
-   - Create Public GitHub repo (`dwyanelin/run`), generate external release keystore (`~/.android/purerun-release.jks`), provision dedicated GCP project linked to Billing Account `01F6AD-24019C-D5461D` with Maps SDK for Android + package/SHA-1-restricted API Key, configure `local.properties` & GitHub Secrets (`gh secret set`), and enable `main` Branch Protection (status checks required, force-push blocked, solo-maintainer merge without external review).
+   - Create Public GitHub repo (`dwyanelin/run`), generate external release keystore (`~/.android/purerun-release.jks`), provision dedicated GCP project with Maps SDK for Android + package/SHA-1-restricted API Key, configure `local.properties` & GitHub Secrets (`gh secret set`), and enable `main` Branch Protection (status checks required, force-push blocked, solo-maintainer merge without external review).
    - Gradle multi-module scaffold (`minSdk = 31`, `compileSdk = 36`, `targetSdk = 36`), Kotlin `-Werror`, ktlint, Detekt, Kover, `.githooks/pre-commit`, GitHub Actions PR CI & Release CD workflows.
 2. **M1 — Pure Domain Core (TDD, 100% Coverage)**: Value objects, `GpsFilter`, `PaceCalculator`, `ActivityStateMachine` (hysteresis + retroactive split), ports — strictly enforced 100% line & branch coverage via Kover.
 3. **M2 — Data & Background Location**: Room DB schema + DAOs, Preferences DataStore, `LocationForegroundService` (`foregroundServiceType="location"`) with lock-screen notification & crash-recovery checkpointing.
