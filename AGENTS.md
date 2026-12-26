@@ -5,8 +5,11 @@ This file is the authoritative engineering rulebook for this repository. Every c
 ## 1. Project Context & Language Policy
 - **Product**: Personal Android running app — zero login, zero ads, 100% local-first, dark-mode-first, Google-grade UI/UX.
 - **Documentation**:
-  - Always read `docs/v1-spec.md` before designing or implementing any v1 feature; it is the single source of truth for behavior, domain rules, and acceptance criteria.
-  - See `ROADMAP.md` for multi-version scope and future milestones.
+  - Before designing or implementing any change, consult `ROADMAP.md` and the relevant version specs under `docs/v*-spec.md`; where versions overlap, the latest effective spec is the source of truth for behavior, domain rules, and acceptance criteria.
+  - Keep documentation synchronized conditionally based on change scope (pure bug fixes and internal refactors that preserve specified behavior require no doc edits):
+    - **Specs (`docs/v*-spec.md`)**: Update the latest effective spec whenever user-visible behavior, domain rules, or acceptance criteria change; create a new `docs/vX.Y-spec.md` for a new version milestone.
+    - **Roadmap (`ROADMAP.md`)**: Update when adding or adjusting version milestones, or when completing major capabilities.
+    - **Architecture (`AGENTS.md` Section 3)**: Update when changing module structure, dependency boundaries, or core ports/adapters (single source of truth unless later extracted to `docs/ARCHITECTURE.md`).
 - **Language**:
   - Communicate with the user in **Taiwan Traditional Chinese (台灣繁體中文 / `zh-TW`)**.
   - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and technical docs in **English** (except user-facing **Taiwan Traditional Chinese** UI strings in `strings.xml` and product docs where specified).
