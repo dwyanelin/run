@@ -41,5 +41,5 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - Non-blocking Material 3 warning banner on the Run screen (`省電模式可能在鎖定螢幕時暫停 GPS` + one-tap `前往關閉` shortcut to system Battery Saver settings) and synchronized ongoing workout notification warning; 100% invisible when Battery Saver is off.
   - Explicit Taiwan Traditional Chinese (`zh-TW`) UI copy standards codified in `AGENTS.md`.
 
-## v3 — Future Ideas (Not Scheduled Yet)
+## v3 — Future Ideas (Planned)
 - Optional auto-pause toggle when standing still.

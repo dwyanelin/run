@@ -9,7 +9,8 @@ This file is the authoritative engineering rulebook for this repository. Every c
   - Keep documentation synchronized conditionally based on change scope (pure bug fixes and internal refactors that preserve specified behavior require no doc edits):
     - **Specs (`docs/v*-spec.md`)**: Update the latest effective spec whenever user-visible behavior, domain rules, or acceptance criteria change; create a new `docs/vX.Y-spec.md` for a new version milestone.
     - **Roadmap (`ROADMAP.md`)**: Update when adding or adjusting version milestones, or when completing major capabilities.
-    - **Architecture (`AGENTS.md` Section 3)**: Update when changing module structure, dependency boundaries, or core ports/adapters (single source of truth unless later extracted to `docs/ARCHITECTURE.md`).
+    - **Architecture (`AGENTS.md` Section 3)**: Update when changing module structure, dependency boundaries, or core ports/adapters (single source of truth; NEVER create a parallel `docs/ARCHITECTURE.md`).
+    - **README (`README.md`)**: Update when changing local build setup, common commands, or high-level highlights.
 - **Language**:
   - Communicate with the user in **Taiwan Traditional Chinese (台灣繁體中文 / `zh-TW`)**.
   - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and technical docs in **English** (except user-facing **Taiwan Traditional Chinese** UI strings in `strings.xml` and product docs where specified).
@@ -74,7 +75,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
 - **TDD Preference**: Implement `:core:domain` models, services, and 100% covered tests *before* wiring Android adapters or Compose UI.
 
 ### Git Workflow, Hooks & CI/CD
-- **Trunk-Based Development**: `main` is always releasable and protected by GitHub Branch Protection.
+- **Trunk-Based Development**: `main` is always releasable and protected by the Protect main GitHub Ruleset.
 - **Branches & Commits**: Short-lived branches (`feat/...`, `fix/...`, `chore/...`), small reviewable PRs, **Conventional Commits** (`feat(domain): ...`, `fix(run): ...`, `test(domain): ...`).
 - **Local Pre-Commit Hook** (versioned in `.githooks/pre-commit`, fast ~3–8s):
   1. `:core:domain` compilation (`-Werror`)
