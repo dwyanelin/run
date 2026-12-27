@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ -z "${JAVA_HOME:-}" ] && [ -d "/Users/dwyanelin/.local/jdk/temurin-17/Contents/Home" ]; then
-    export JAVA_HOME="/Users/dwyanelin/.local/jdk/temurin-17/Contents/Home"
+if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/.local/jdk/temurin-17/Contents/Home" ]; then
+    export JAVA_HOME="$HOME/.local/jdk/temurin-17/Contents/Home"
 fi
 
-if [ -z "${ANDROID_HOME:-}" ] && [ -d "/Users/dwyanelin/Library/Android/sdk" ]; then
-    export ANDROID_HOME="/Users/dwyanelin/Library/Android/sdk"
+if [ -z "${ANDROID_HOME:-}" ] && [ -d "$HOME/Library/Android/sdk" ]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
 fi
 
 export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$PATH"
