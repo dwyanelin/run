@@ -3,7 +3,7 @@
 This file is the authoritative engineering rulebook for this repository. Every contributor and AI agent MUST follow these rules without exception.
 
 ## 1. Project Context & Language Policy
-- **Product**: Personal Android running app — zero login, zero ads, 100% local-first, dark-mode-first, Google-grade UI/UX.
+- **Product**: Personal Android running app — zero login, zero ads, 100% local-first, adaptive Light & Dark themes, Google-grade UI/UX.
 - **Documentation**:
   - Before designing or implementing any change, consult `ROADMAP.md` and the relevant version specs under `docs/v*-spec.md`; where versions overlap, the latest effective spec is the source of truth for behavior, domain rules, and acceptance criteria.
   - Keep documentation synchronized conditionally based on change scope (pure bug fixes and internal refactors that preserve specified behavior require no doc edits):
@@ -18,7 +18,7 @@ This file is the authoritative engineering rulebook for this repository. Every c
 
 ## 2. Tech Stack
 - **Platform**: Native Android (`minSdk = 31`, `compileSdk = 37`, `targetSdk = 37`; Kotlin, single-platform).
-- **UI**: Jetpack Compose + Material 3 (Dark Theme only), Maps Compose (Google Maps SDK for Android), Compose `Canvas` (local trend charts & share cards).
+- **UI**: Jetpack Compose + Material 3 (Adaptive Light & Dark Theme), Maps Compose (Google Maps SDK for Android), Compose `Canvas` (local trend charts & share cards).
 - **Async & DI**: Kotlin Coroutines + `StateFlow`, Hilt.
 - **Persistence & Export**: Room (SQLite) for workouts/segments/trackpoints; Preferences DataStore for detection and run-assist settings; local JSON backup & `GPX 1.1` / `TCX v2` export.
 - **Location, Sensors & System Services**: `FusedLocationProviderClient` inside a `location`-type Android Foreground Service, hardware step counter (`TYPE_STEP_COUNTER`), offline Android `TextToSpeech` + `AudioFocus`, `PowerManager` Battery Saver monitor, Google Play In-App Updates API.
@@ -52,7 +52,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
    - `:feature:*` modules depend on `:core:domain` and `:core:designsystem` ONLY — never on concrete classes in `:core:data`.
 
 ## 4. UI/UX Standards (Google-Tier Material 3)
-- **Dark Mode First**: OLED-friendly dark surface hierarchy (`#0E1116` / Material 3 dark tonal surfaces) with high outdoor contrast (WCAG AA+ for primary metrics).
+- **Adaptive High-Contrast Themes**: Supports `SYSTEM` (default), `LIGHT`, and `DARK` modes using Material 3 `colorScheme` tokens (never hardcoded dark hex constants in UI). Dark mode uses OLED-friendly cool-slate surfaces (`#0E1116` / `#161B22`) and Light mode uses outdoor daylight cool-neutral surfaces (`#F6F8FA` / `#FFFFFF`) with WCAG AA+ (>= 4.5:1) semantic accents.
 - **Tabular Numerals**: All live changing numeric metrics (pace, distance, timer) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
 - **Zero Friction**: App opens directly to the ready-to-run state. Never add login gates, onboarding wizards, permission nag walls before needed, or ads.
 - **Progressive Disclosure & Non-Blocking Guards**: Contextual warnings (such as Battery Saver GPS alerts) appear strictly when the condition is active, never block primary flows, avoid shifting active dashboard controls, and provide a direct one-tap resolution shortcut.

@@ -25,8 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dwyanelin.run.core.designsystem.theme.DarkMapStyle
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.designsystem.theme.LightMapStyle
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunIsDarkTheme
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -95,15 +95,17 @@ internal fun RunMapSection(
         }
     }
 
+    val isDarkTheme = LocalPureRunIsDarkTheme.current
+    val mapStyleJson = if (isDarkTheme) DarkMapStyle.JSON else LightMapStyle.JSON
     val topOverlayPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
         TopOverlayBarClearance
     val mapContentPadding = remember(topOverlayPadding) {
         PaddingValues(top = topOverlayPadding)
     }
-    val mapProperties = remember(hasLocationPermission) {
+    val mapProperties = remember(hasLocationPermission, mapStyleJson) {
         MapProperties(
             isMyLocationEnabled = hasLocationPermission,
-            mapStyleOptions = MapStyleOptions(DarkMapStyle.JSON)
+            mapStyleOptions = MapStyleOptions(mapStyleJson)
         )
     }
     val mapUiSettings = remember {
@@ -123,10 +125,12 @@ internal fun RunMapSection(
             uiSettings = mapUiSettings,
             contentPadding = mapContentPadding
         ) {
+            val runningStroke = MaterialTheme.colorScheme.primary
+            val walkingStroke = MaterialTheme.colorScheme.secondary
             for (segmentLine in polylines) {
                 val strokeColor = when (segmentLine.type) {
-                    SegmentType.RUNNING -> PureRunRunningAccent
-                    SegmentType.WALKING -> PureRunWalkingAccent
+                    SegmentType.RUNNING -> runningStroke
+                    SegmentType.WALKING -> walkingStroke
                 }
                 Polyline(
                     points = segmentLine.coordinates.map { LatLng(it.latitude, it.longitude) },

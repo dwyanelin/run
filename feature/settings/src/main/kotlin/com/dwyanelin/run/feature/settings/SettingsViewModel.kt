@@ -2,6 +2,7 @@ package com.dwyanelin.run.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.dwyanelin.run.core.domain.model.AppThemeMode
 import com.dwyanelin.run.core.domain.model.AudioCueConfig
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
@@ -12,6 +13,7 @@ import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
 import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
+import com.dwyanelin.run.core.domain.port.ThemePreferenceRepository
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 public class SettingsViewModel @Inject constructor(
     private val configRepository: DetectionConfigRepository,
     private val runAssistConfigRepository: RunAssistConfigRepository,
+    private val themePreferenceRepository: ThemePreferenceRepository,
     private val audioCueSpeaker: AudioCueSpeaker,
     private val backupRepository: WorkoutBackupRepository
 ) : ViewModel() {
@@ -41,16 +44,18 @@ public class SettingsViewModel @Inject constructor(
     public val uiState: StateFlow<SettingsUiState> = combine(
         configRepository.observeConfig(),
         runAssistConfigRepository.observeConfig(),
+        themePreferenceRepository.observeThemeMode(),
         audioCueSpeaker.isSamplePlaying,
         backupSlice
-    ) { config, assistConfig, isSamplePlaying, backup ->
-        mapToUiState(config, assistConfig, isSamplePlaying, backup)
+    ) { config, assistConfig, themeMode, isSamplePlaying, backup ->
+        mapToUiState(config, assistConfig, themeMode, isSamplePlaying, backup)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = mapToUiState(
             DetectionConfig.default(),
             RunAssistConfig.default(),
+            AppThemeMode.default(),
             isSamplePlaying = false,
             backup = BackupUiSlice()
         )
@@ -62,6 +67,7 @@ public class SettingsViewModel @Inject constructor(
             is SettingsUiIntent.OnWalkToRunChanged -> updateWalkToRun(intent.kmh)
             is SettingsUiIntent.OnDebounceSecondsChanged -> updateDebounce(intent.seconds)
             SettingsUiIntent.OnResetToDefault -> resetToDefault()
+            is SettingsUiIntent.OnThemeModeSelected -> updateThemeMode(intent.mode)
             is SettingsUiIntent.OnAutoLapOptionSelected,
             is SettingsUiIntent.OnAudioCueEnabledChanged,
             is SettingsUiIntent.OnAudioCueHeadsetOnlyChanged,
@@ -192,6 +198,12 @@ public class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun updateThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            themePreferenceRepository.setThemeMode(mode)
+        }
+    }
+
     private fun updateAutoLapOption(option: AutoLapOption) {
         val current = uiState.value
         viewModelScope.launch {
@@ -303,6 +315,7 @@ public class SettingsViewModel @Inject constructor(
     private fun mapToUiState(
         config: DetectionConfig,
         assistConfig: RunAssistConfig,
+        themeMode: AppThemeMode,
         isSamplePlaying: Boolean,
         backup: BackupUiSlice
     ): SettingsUiState = SettingsUiState(
@@ -315,6 +328,7 @@ public class SettingsViewModel @Inject constructor(
         autoLapOption = assistConfig.autoLapOption,
         audioCueConfig = assistConfig.audioCueConfig,
         isSampleAudioPlaying = isSamplePlaying,
+        themeMode = themeMode,
         backupStatus = backup.status,
         pendingExportPayload = backup.pendingExportPayload
     )

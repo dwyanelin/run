@@ -62,12 +62,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dwyanelin.run.core.designsystem.component.SegmentBreakdownRow
 import com.dwyanelin.run.core.designsystem.component.SegmentRowUiModel
 import com.dwyanelin.run.core.designsystem.theme.DarkMapStyle
-import com.dwyanelin.run.core.designsystem.theme.PureRunBackground
+import com.dwyanelin.run.core.designsystem.theme.LightMapStyle
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunIsDarkTheme
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
-import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentFilter
 import com.dwyanelin.run.core.domain.model.SegmentType
@@ -112,6 +109,11 @@ public fun SummaryRoute(
     var mapViewSize by remember { mutableStateOf(IntSize.Zero) }
     var mapSnapshot by remember { mutableStateOf<MapSnapshotData?>(null) }
     var isExporting by remember { mutableStateOf(false) }
+    val isDarkTheme = LocalPureRunIsDarkTheme.current
+
+    LaunchedEffect(isDarkTheme) {
+        mapSnapshot = null
+    }
 
     val chooserTitle = stringResource(R.string.share_chooser_title)
     val savedSuccessMsg = stringResource(R.string.share_saved_gallery_success)
@@ -276,7 +278,7 @@ public fun SummaryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = PureRunBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -317,7 +319,7 @@ public fun SummaryScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PureRunBackground,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
                     actionIconContentColor = MaterialTheme.colorScheme.onBackground
@@ -333,7 +335,7 @@ public fun SummaryScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = PureRunRunningAccent)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -482,17 +484,17 @@ private fun SummarySegmentsHeader(
                 },
                 shape = CircleShape,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = PureRunSurfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedContainerColor = PureRunRunningAccent.copy(alpha = 0.16f),
-                    selectedLabelColor = PureRunRunningAccent,
-                    selectedLeadingIconColor = PureRunRunningAccent
+                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary
                 ),
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = isRunningOnly,
                     borderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                    selectedBorderColor = PureRunRunningAccent.copy(alpha = 0.55f),
+                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
                     borderWidth = 1.dp,
                     selectedBorderWidth = 1.dp
                 )
@@ -508,7 +510,7 @@ private fun SummaryTrackExportCard(onExportTrack: (TrackExportFormat) -> Unit) {
             .fillMaxWidth()
             .padding(top = 6.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -607,8 +609,10 @@ private fun SummaryRouteMapCard(
         }
     }
 
-    val mapProperties = remember {
-        MapProperties(mapStyleOptions = MapStyleOptions(DarkMapStyle.JSON))
+    val isDarkTheme = LocalPureRunIsDarkTheme.current
+    val mapStyleJson = if (isDarkTheme) DarkMapStyle.JSON else LightMapStyle.JSON
+    val mapProperties = remember(mapStyleJson) {
+        MapProperties(mapStyleOptions = MapStyleOptions(mapStyleJson))
     }
     val mapUiSettings = remember {
         MapUiSettings(
@@ -625,7 +629,7 @@ private fun SummaryRouteMapCard(
             .height(260.dp)
             .onSizeChanged(onMapSizeChanged)
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface),
+            .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center
     ) {
         if (allPoints.isEmpty()) {
@@ -635,6 +639,8 @@ private fun SummaryRouteMapCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
+            val runningStroke = MaterialTheme.colorScheme.primary
+            val walkingStroke = MaterialTheme.colorScheme.secondary
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState,
@@ -647,8 +653,8 @@ private fun SummaryRouteMapCard(
                 }
                 for (line in polylines) {
                     val color = when (line.type) {
-                        SegmentType.RUNNING -> PureRunRunningAccent
-                        SegmentType.WALKING -> PureRunWalkingAccent
+                        SegmentType.RUNNING -> runningStroke
+                        SegmentType.WALKING -> walkingStroke
                     }
                     Polyline(
                         points = line.coordinates.map { LatLng(it.latitude, it.longitude) },
@@ -670,7 +676,7 @@ private fun SummaryKpiCard(state: SummaryUiState) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -684,7 +690,7 @@ private fun SummaryKpiCard(state: SummaryUiState) {
             Text(
                 text = state.overallRunningPaceText,
                 style = MaterialTheme.typography.headlineMedium,
-                color = PureRunRunningAccent
+                color = MaterialTheme.colorScheme.primary
             )
         }
 
@@ -746,7 +752,7 @@ private fun SummaryKpiTile(label: String, value: String, modifier: Modifier = Mo
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(PureRunSurfaceContainer)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Text(

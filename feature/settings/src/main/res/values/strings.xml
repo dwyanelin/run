@@ -26,6 +26,11 @@
     <string name="settings_audio_mode_transition_hint">自動偵測進入跑步或走路恢復時播報提醒。</string>
     <string name="settings_audio_test_button">試聽語音播報</string>
     <string name="settings_audio_test_playing">正在播放試聽…</string>
+    <string name="settings_section_appearance">外觀顯示</string>
+    <string name="settings_appearance_hint">切換淺色或深色介面，或自動跟隨系統設定；淺色模式針對白天戶外強光最佳化對比度。</string>
+    <string name="settings_theme_system">跟隨系統</string>
+    <string name="settings_theme_light">淺色</string>
+    <string name="settings_theme_dark">深色</string>
     <string name="settings_section_backup">本機資料與備份</string>
     <string name="settings_backup_hint">所有跑步紀錄與 GPS 軌跡僅儲存在本機；可匯出為 JSON 備份檔妥善保存，或匯入並依紀錄 ID 安全合併（不覆蓋現有紀錄）。</string>
     <string name="settings_backup_export">匯出本機備份（JSON）</string>

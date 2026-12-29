@@ -37,19 +37,6 @@ internal object ShareCardRenderer {
     private const val CARD_CORNER_RADIUS = 40f
     private const val TILE_CORNER_RADIUS = 28f
 
-    private const val COLOR_BG_TOP = 0xFF0E1116.toInt()
-    private const val COLOR_BG_BOTTOM = 0xFF131A24.toInt()
-    private const val COLOR_SURFACE = 0xFF161B22.toInt()
-    private const val COLOR_SURFACE_CONTAINER = 0xFF1F2630.toInt()
-    private const val COLOR_BORDER = 0xFF2D3644.toInt()
-    private const val COLOR_RUNNING = 0xFFA8FF60.toInt()
-    private const val COLOR_WALKING = 0xFFFFB74D.toInt()
-    private const val COLOR_TEXT_PRIMARY = 0xFFF0F6FC.toInt()
-    private const val COLOR_TEXT_SECONDARY = 0xFFB1BAC4.toInt()
-    private const val COLOR_SHADOW = 0xB3000000.toInt()
-    private const val COLOR_VIGNETTE_TOP = 0x1A0E1116
-    private const val COLOR_VIGNETTE_BOTTOM = 0xCC0E1116.toInt()
-
     private const val BRAND_TEXT_SIZE = 38f
     private const val DATE_TEXT_SIZE = 28f
     private const val HERO_PACE_SIZE = 124f
@@ -66,7 +53,6 @@ internal object ShareCardRenderer {
     private const val ROUTE_HEIGHT_POST_MEDIUM = 530f
     private const val ROUTE_HEIGHT_POST_SPACIOUS = 600f
     private const val EDGE_FADE_WIDTH_RATIO = 0.14f
-    private const val COLOR_SURFACE_TRANSPARENT = 0x00161B22
     private const val HEADER_GAP = ShareCardLayout.HEADER_GAP
     private const val ROUTE_BOTTOM_GAP = ShareCardLayout.ROUTE_BOTTOM_GAP
     private const val HERO_LABEL_OFFSET = ShareCardLayout.HERO_LABEL_OFFSET
@@ -90,7 +76,8 @@ internal object ShareCardRenderer {
         content: ShareCardContent,
         dateTimeText: String,
         labels: ShareCardLabels,
-        mapSnapshot: MapSnapshotData?
+        mapSnapshot: MapSnapshotData?,
+        isDarkTheme: Boolean = true
     ): Bitmap {
         val height = when (content.aspectRatio) {
             ShareCardAspectRatio.POST_4_5 -> POST_HEIGHT_PX
@@ -98,15 +85,18 @@ internal object ShareCardRenderer {
         }
         val bitmap = createBitmap(CARD_WIDTH_PX, height)
         val canvas = Canvas(bitmap)
-        val isTransparent = content.style == ShareCardStyle.TRANSPARENT_STICKER
+        val palette = ShareCardPalette.resolve(
+            isDarkTheme = isDarkTheme,
+            isTransparent = content.style == ShareCardStyle.TRANSPARENT_STICKER
+        )
 
-        if (!isTransparent) {
-            drawBackground(canvas, height.toFloat())
+        if (!palette.isTransparent) {
+            drawBackground(canvas, height.toFloat(), palette)
         }
 
         val storyPlan = resolveStoryPlan(content)
         val topStart = storyPlan?.topStart ?: HEADER_TOP_POST
-        var cursorY = drawHeader(canvas, topStart, dateTimeText, labels.brandTitle, isTransparent)
+        var cursorY = drawHeader(canvas, topStart, dateTimeText, labels.brandTitle, palette)
         cursorY += HEADER_GAP
 
         if (content.polylines.isNotEmpty()) {
@@ -117,22 +107,22 @@ internal object ShareCardRenderer {
                 CARD_WIDTH_PX - HORIZONTAL_PADDING,
                 cursorY + routeHeight
             )
-            drawRouteVisual(canvas, routeRect, content, mapSnapshot, isTransparent)
+            drawRouteVisual(canvas, routeRect, content, mapSnapshot, palette)
             cursorY = routeRect.bottom + ROUTE_BOTTOM_GAP
         } else if (storyPlan == null) {
             cursorY += height * CENTER_OFFSET_NO_ROUTE_RATIO
         }
 
-        cursorY = drawHeroPace(canvas, cursorY, content, labels.paceLabel, isTransparent)
+        cursorY = drawHeroPace(canvas, cursorY, content, labels.paceLabel, palette)
         cursorY += HERO_BOTTOM_GAP
-        cursorY = drawKpiGrid(canvas, cursorY, content, labels, isTransparent)
+        cursorY = drawKpiGrid(canvas, cursorY, content, labels, palette)
         ShareCardSplitsRenderer.drawSplitsSection(
             canvas = canvas,
             topY = cursorY + SPLITS_TOP_GAP,
             content = content,
             storyPlan = storyPlan,
             splitLabels = labels.splits,
-            isTransparent = isTransparent
+            palette = palette
         )
         return bitmap
     }
@@ -154,15 +144,15 @@ internal object ShareCardRenderer {
         )
     }
 
-    private fun drawBackground(canvas: Canvas, height: Float) {
+    private fun drawBackground(canvas: Canvas, height: Float, palette: ShareCardPalette) {
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f,
                 0f,
                 0f,
                 height,
-                COLOR_BG_TOP,
-                COLOR_BG_BOTTOM,
+                palette.bgTop,
+                palette.bgBottom,
                 Shader.TileMode.CLAMP
             )
         }
@@ -174,16 +164,16 @@ internal object ShareCardRenderer {
         topY: Float,
         dateTimeText: String,
         brandTitle: String,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ): Float {
         val brandPaint = createTextPaint(
             size = BRAND_TEXT_SIZE,
-            color = COLOR_TEXT_PRIMARY,
+            color = palette.textPrimary,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         )
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RUNNING
+            color = palette.running
         }
         val baseline = topY + BRAND_TEXT_SIZE
         canvas.drawCircle(
@@ -202,9 +192,9 @@ internal object ShareCardRenderer {
         if (dateTimeText.isNotBlank()) {
             val datePaint = createTextPaint(
                 size = DATE_TEXT_SIZE,
-                color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+                color = palette.textSecondary,
                 bold = false,
-                shadow = isTransparent
+                palette = palette
             ).apply {
                 textAlign = Paint.Align.RIGHT
             }
@@ -223,19 +213,19 @@ internal object ShareCardRenderer {
         rect: RectF,
         content: ShareCardContent,
         mapSnapshot: MapSnapshotData?,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
         if (content.style == ShareCardStyle.DARK_MAP && mapSnapshot != null) {
-            drawMapSnapshotFrame(canvas, rect, mapSnapshot)
+            drawMapSnapshotFrame(canvas, rect, mapSnapshot, palette)
             return
         }
-        if (!isTransparent) {
-            val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE }
+        if (!palette.isTransparent) {
+            val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surface }
             canvas.drawRoundRect(rect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, framePaint)
             val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeWidth = BORDER_STROKE_WIDTH
-                color = COLOR_BORDER
+                color = palette.border
             }
             canvas.drawRoundRect(rect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, borderPaint)
         }
@@ -245,7 +235,7 @@ internal object ShareCardRenderer {
             rect.right - ROUTE_INNER_PADDING,
             rect.bottom - ROUTE_INNER_PADDING
         )
-        drawNormalizedPolylines(canvas, innerRect, content.polylines, isTransparent)
+        drawNormalizedPolylines(canvas, innerRect, content.polylines, palette)
     }
 
     private fun computePostRouteHeight(content: ShareCardContent): Float {
@@ -262,14 +252,15 @@ internal object ShareCardRenderer {
     private fun drawMapSnapshotFrame(
         canvas: Canvas,
         destRect: RectF,
-        snapshotData: MapSnapshotData
+        snapshotData: MapSnapshotData,
+        palette: ShareCardPalette
     ) {
         val snapshot = snapshotData.bitmap
         val clipPath = Path().apply {
             addRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, Path.Direction.CW)
         }
         canvas.withClip(clipPath) {
-            drawRect(destRect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE })
+            drawRect(destRect, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surface })
             val alignedRect = snapshotData.routeBoundsPx?.let { bounds ->
                 MapSnapshotTransform.computeAlignedBitmapRect(
                     bitmapWidth = snapshot.width,
@@ -292,7 +283,7 @@ internal object ShareCardRenderer {
                     alignedRect.bottom
                 )
                 drawBitmap(snapshot, null, targetRect, Paint(Paint.FILTER_BITMAP_FLAG))
-                drawInsetEdgeFades(this, targetRect, destRect)
+                drawInsetEdgeFades(this, targetRect, destRect, palette)
             } else {
                 val srcAspect = snapshot.width.toFloat() / snapshot.height.toFloat()
                 val destAspect = destRect.width() / destRect.height()
@@ -314,8 +305,8 @@ internal object ShareCardRenderer {
                     destRect.top,
                     0f,
                     destRect.bottom,
-                    COLOR_VIGNETTE_TOP,
-                    COLOR_VIGNETTE_BOTTOM,
+                    palette.vignetteTop,
+                    palette.vignetteBottom,
                     Shader.TileMode.CLAMP
                 )
             }
@@ -325,12 +316,17 @@ internal object ShareCardRenderer {
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = BORDER_STROKE_WIDTH
-            color = COLOR_BORDER
+            color = palette.border
         }
         canvas.drawRoundRect(destRect, CARD_CORNER_RADIUS, CARD_CORNER_RADIUS, borderPaint)
     }
 
-    private fun drawInsetEdgeFades(canvas: Canvas, drawnRect: RectF, destRect: RectF) {
+    private fun drawInsetEdgeFades(
+        canvas: Canvas,
+        drawnRect: RectF,
+        destRect: RectF,
+        palette: ShareCardPalette
+    ) {
         val fadeX = drawnRect.width() * EDGE_FADE_WIDTH_RATIO
         val fadeY = drawnRect.height() * EDGE_FADE_WIDTH_RATIO
         fun drawFade(rect: RectF, x0: Float, y0: Float, x1: Float, y1: Float) {
@@ -340,8 +336,8 @@ internal object ShareCardRenderer {
                     y0,
                     x1,
                     y1,
-                    COLOR_SURFACE,
-                    COLOR_SURFACE_TRANSPARENT,
+                    palette.surface,
+                    palette.surfaceTransparent,
                     Shader.TileMode.CLAMP
                 )
             }
@@ -370,14 +366,14 @@ internal object ShareCardRenderer {
         canvas: Canvas,
         bounds: RectF,
         polylines: List<NormalizedPolyline>,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
         val side = min(bounds.width(), bounds.height())
         val offsetX = bounds.left + (bounds.width() - side) / HALF_DIVISOR
         val offsetY = bounds.top + (bounds.height() - side) / HALF_DIVISOR
 
         for (line in polylines) {
-            drawSinglePolyline(canvas, line, offsetX, offsetY, side, isTransparent)
+            drawSinglePolyline(canvas, line, offsetX, offsetY, side, palette)
         }
     }
 
@@ -387,9 +383,9 @@ internal object ShareCardRenderer {
         offsetX: Float,
         offsetY: Float,
         side: Float,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
-        val coreColor = if (line.type == SegmentType.RUNNING) COLOR_RUNNING else COLOR_WALKING
+        val coreColor = if (line.type == SegmentType.RUNNING) palette.running else palette.walking
 
         when {
             line.points.isEmpty() -> Unit
@@ -397,8 +393,8 @@ internal object ShareCardRenderer {
                 val pt = line.points.first()
                 val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = coreColor
-                    if (isTransparent) {
-                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
+                    if (palette.isTransparent) {
+                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, palette.shadow)
                     }
                 }
                 canvas.drawCircle(
@@ -422,8 +418,8 @@ internal object ShareCardRenderer {
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
                     color = coreColor
-                    if (isTransparent) {
-                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
+                    if (palette.isTransparent) {
+                        setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, palette.shadow)
                     }
                 }
                 canvas.drawPath(path, linePaint)
@@ -436,25 +432,25 @@ internal object ShareCardRenderer {
         topY: Float,
         content: ShareCardContent,
         paceLabel: String,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ): Float {
         val pacePaint = createTextPaint(
             size = HERO_PACE_SIZE,
-            color = COLOR_RUNNING,
+            color = palette.running,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         )
         val unitPaint = createTextPaint(
             size = HERO_UNIT_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            color = palette.textSecondary,
             bold = false,
-            shadow = isTransparent
+            palette = palette
         )
         val labelPaint = createTextPaint(
             size = HERO_LABEL_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            color = palette.textSecondary,
             bold = false,
-            shadow = isTransparent
+            palette = palette
         ).apply {
             textAlign = Paint.Align.CENTER
         }
@@ -485,7 +481,7 @@ internal object ShareCardRenderer {
         topY: Float,
         content: ShareCardContent,
         labels: ShareCardLabels,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ): Float {
         val kpis = buildList {
             add(labels.distanceLabel to content.metrics.totalDistanceKmText)
@@ -503,7 +499,7 @@ internal object ShareCardRenderer {
             rowItems.forEachIndexed { idx, (label, value) ->
                 val left = HORIZONTAL_PADDING + idx * (tileWidth + KPI_GAP)
                 val rect = RectF(left, currentY, left + tileWidth, currentY + KPI_TILE_HEIGHT)
-                drawKpiTile(canvas, rect, label, value, isTransparent)
+                drawKpiTile(canvas, rect, label, value, palette)
             }
             currentY += KPI_TILE_HEIGHT + KPI_GAP
         }
@@ -515,25 +511,25 @@ internal object ShareCardRenderer {
         rect: RectF,
         label: String,
         value: String,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
-        if (!isTransparent) {
-            val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE_CONTAINER }
+        if (!palette.isTransparent) {
+            val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surfaceContainer }
             canvas.drawRoundRect(rect, TILE_CORNER_RADIUS, TILE_CORNER_RADIUS, tilePaint)
         }
         val valuePaint = createTextPaint(
             size = KPI_VALUE_SIZE,
-            color = COLOR_TEXT_PRIMARY,
+            color = palette.textPrimary,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         ).apply {
             textAlign = Paint.Align.CENTER
         }
         val labelPaint = createTextPaint(
             size = KPI_LABEL_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            color = palette.textSecondary,
             bold = false,
-            shadow = isTransparent
+            palette = palette
         ).apply {
             textAlign = Paint.Align.CENTER
         }
@@ -542,14 +538,18 @@ internal object ShareCardRenderer {
         canvas.drawText(label, centerX, rect.top + KPI_LABEL_OFFSET, labelPaint)
     }
 
-    private fun createTextPaint(size: Float, color: Int, bold: Boolean, shadow: Boolean): Paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
-            this.color = color
-            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            fontFeatureSettings = "tnum"
-            if (shadow) {
-                setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
-            }
+    private fun createTextPaint(
+        size: Float,
+        color: Int,
+        bold: Boolean,
+        palette: ShareCardPalette
+    ): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        this.color = color
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        fontFeatureSettings = "tnum"
+        if (palette.isTransparent) {
+            setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, palette.shadow)
         }
+    }
 }

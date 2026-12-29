@@ -43,17 +43,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dwyanelin.run.core.designsystem.theme.PureRunDangerAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
-import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import kotlinx.coroutines.launch
 
 @Composable
 public fun ModeStatusPill(isRunning: Boolean, text: String, modifier: Modifier = Modifier) {
-    val accent = if (isRunning) PureRunRunningAccent else PureRunWalkingAccent
-    val container = accent.copy(alpha = 0.16f)
+    val accent = if (isRunning) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.secondary
+    }
+    val container = accent.copy(alpha = 0.14f)
     Row(
         modifier = modifier
             .clip(CircleShape)
@@ -79,11 +79,15 @@ public fun ModeStatusPill(isRunning: Boolean, text: String, modifier: Modifier =
 
 @Composable
 public fun SegmentBreakdownRow(item: SegmentRowUiModel, modifier: Modifier = Modifier) {
-    val accent = if (item.isRunning) PureRunRunningAccent else PureRunWalkingAccent
-    val rowBg = if (item.isActive) {
-        accent.copy(alpha = 0.10f)
+    val accent = if (item.isRunning) {
+        MaterialTheme.colorScheme.primary
     } else {
-        PureRunSurfaceContainer
+        MaterialTheme.colorScheme.secondary
+    }
+    val rowBg = if (item.isActive) {
+        accent.copy(alpha = 0.12f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainer
     }
     Row(
         modifier = modifier
@@ -149,6 +153,7 @@ public fun LongPressStopButton(
     val currentCallback by rememberUpdatedState(onStopConfirmed)
     var showBriefTapHint by remember { mutableStateOf(false) }
     val buttonShape = RoundedCornerShape(28.dp)
+    val dangerAccent = MaterialTheme.colorScheme.error
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -159,8 +164,8 @@ public fun LongPressStopButton(
                 .fillMaxWidth()
                 .height(56.dp)
                 .clip(buttonShape)
-                .background(PureRunDangerAccent.copy(alpha = 0.16f))
-                .border(1.5.dp, PureRunDangerAccent.copy(alpha = 0.65f), buttonShape)
+                .background(dangerAccent.copy(alpha = 0.14f))
+                .border(1.5.dp, dangerAccent.copy(alpha = 0.65f), buttonShape)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
@@ -202,7 +207,7 @@ public fun LongPressStopButton(
                     .fillMaxHeight()
                     .fillMaxWidth(progress.value)
                     .align(Alignment.CenterStart)
-                    .background(PureRunDangerAccent.copy(alpha = 0.45f))
+                    .background(dangerAccent.copy(alpha = 0.42f))
             )
             Text(
                 text = label,
@@ -216,7 +221,7 @@ public fun LongPressStopButton(
             Text(
                 text = hintText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = PureRunDangerAccent
+                color = dangerAccent
             )
         }
     }

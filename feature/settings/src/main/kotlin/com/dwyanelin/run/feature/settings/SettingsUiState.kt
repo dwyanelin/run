@@ -1,5 +1,6 @@
 package com.dwyanelin.run.feature.settings
 
+import com.dwyanelin.run.core.domain.model.AppThemeMode
 import com.dwyanelin.run.core.domain.model.AudioCueConfig
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
@@ -31,6 +32,7 @@ public data class SettingsUiState(
     val autoLapOption: AutoLapOption = AutoLapOption.OFF,
     val audioCueConfig: AudioCueConfig = AudioCueConfig.default(),
     val isSampleAudioPlaying: Boolean = false,
+    val themeMode: AppThemeMode = AppThemeMode.default(),
     val backupStatus: BackupStatus = BackupStatus.Idle,
     val pendingExportPayload: WorkoutBackupPayload? = null
 )
@@ -53,6 +55,8 @@ public sealed interface SettingsUiIntent {
     public data class OnAudioCueModeTransitionsChanged(val announce: Boolean) : SettingsUiIntent
 
     public object OnTestAudioCueClicked : SettingsUiIntent
+
+    public data class OnThemeModeSelected(val mode: AppThemeMode) : SettingsUiIntent
 
     public object OnExportBackupClicked : SettingsUiIntent
 

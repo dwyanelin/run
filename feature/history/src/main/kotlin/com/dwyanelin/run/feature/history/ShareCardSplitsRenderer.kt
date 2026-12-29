@@ -20,13 +20,6 @@ internal object ShareCardSplitsRenderer {
     private const val HORIZONTAL_PADDING = 72f
     private const val HALF_DIVISOR = 2f
 
-    private const val COLOR_SURFACE = 0xFF161B22.toInt()
-    private const val COLOR_SURFACE_CONTAINER = 0xFF1F2630.toInt()
-    private const val COLOR_RUNNING = 0xFFA8FF60.toInt()
-    private const val COLOR_TEXT_PRIMARY = 0xFFF0F6FC.toInt()
-    private const val COLOR_TEXT_SECONDARY = 0xFFB1BAC4.toInt()
-    private const val COLOR_SHADOW = 0xB3000000.toInt()
-
     private const val SHADOW_RADIUS = 10f
     private const val SHADOW_DY = 3f
     private const val TEXT_VERTICAL_CENTER_BIAS = 0.34f
@@ -55,7 +48,7 @@ internal object ShareCardSplitsRenderer {
         content: ShareCardContent,
         storyPlan: StoryLayoutPlan?,
         splitLabels: ShareCardSplitLabels,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
         if (storyPlan != null) {
             if (storyPlan.visibleSplitCount > 0 || storyPlan.overflowSplitCount > 0) {
@@ -65,7 +58,7 @@ internal object ShareCardSplitsRenderer {
                     visibleSplits = content.visibleRunningSplits.take(storyPlan.visibleSplitCount),
                     overflowCount = storyPlan.overflowSplitCount,
                     splitLabels = splitLabels,
-                    isTransparent = isTransparent
+                    palette = palette
                 )
             }
         } else if (content.visibleRunningSplits.isNotEmpty()) {
@@ -74,7 +67,7 @@ internal object ShareCardSplitsRenderer {
                 topY = topY,
                 content = content,
                 splitLabels = splitLabels,
-                isTransparent = isTransparent
+                palette = palette
             )
         }
     }
@@ -84,7 +77,7 @@ internal object ShareCardSplitsRenderer {
         topY: Float,
         content: ShareCardContent,
         splitLabels: ShareCardSplitLabels,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
         val (visibleCount, overflowCount) = ShareCardLayout.resolvePostSplitCounts(
             availableSplitsCount = content.visibleRunningSplits.size,
@@ -101,20 +94,20 @@ internal object ShareCardSplitsRenderer {
         val availableWidth = CARD_WIDTH_PX - HORIZONTAL_PADDING * HALF_DIVISOR
         val chipWidth = (availableWidth - SPLIT_CHIP_GAP * (SPLIT_CHIP_COLUMNS - 1)) /
             SPLIT_CHIP_COLUMNS
-        val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE }
+        val chipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surface }
         val chipTextPaint = createTextPaint(
             size = SPLIT_CHIP_TEXT_SIZE,
-            color = COLOR_TEXT_PRIMARY,
+            color = palette.textPrimary,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         ).apply {
             textAlign = Paint.Align.CENTER
         }
         val overflowTextPaint = createTextPaint(
             size = SPLIT_CHIP_TEXT_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            color = palette.textSecondary,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         ).apply {
             textAlign = Paint.Align.CENTER
         }
@@ -125,7 +118,7 @@ internal object ShareCardSplitsRenderer {
             val left = HORIZONTAL_PADDING + col * (chipWidth + SPLIT_CHIP_GAP)
             val top = topY + row * (SPLIT_CHIP_ROW_HEIGHT + SPLIT_CHIP_GAP)
             val rect = RectF(left, top, left + chipWidth, top + SPLIT_CHIP_ROW_HEIGHT)
-            if (!isTransparent) {
+            if (!palette.isTransparent) {
                 canvas.drawRoundRect(rect, CHIP_CORNER_RADIUS, CHIP_CORNER_RADIUS, chipBgPaint)
             }
             val baseline = rect.centerY() + SPLIT_CHIP_TEXT_SIZE * TEXT_VERTICAL_CENTER_BIAS
@@ -153,9 +146,9 @@ internal object ShareCardSplitsRenderer {
         visibleSplits: List<ShareCardSplitItem>,
         overflowCount: Int,
         splitLabels: ShareCardSplitLabels,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
-        val paints = createStorySplitPaints(isTransparent)
+        val paints = createStorySplitPaints(palette)
         var currentY = topY
         for (split in visibleSplits) {
             drawStorySplitRow(
@@ -164,7 +157,7 @@ internal object ShareCardSplitsRenderer {
                 split = split,
                 splitLabels = splitLabels,
                 paints = paints,
-                isTransparent = isTransparent
+                isTransparent = palette.isTransparent
             )
             currentY += ShareCardLayout.STORY_SPLIT_ROW_HEIGHT + ShareCardLayout.STORY_SPLIT_ROW_GAP
         }
@@ -173,44 +166,45 @@ internal object ShareCardSplitsRenderer {
                 canvas = canvas,
                 topY = currentY,
                 text = splitLabels.overflowFormatter(overflowCount),
-                isTransparent = isTransparent
+                palette = palette
             )
         }
     }
 
-    private fun createStorySplitPaints(isTransparent: Boolean): StorySplitPaints = StorySplitPaints(
-        rowBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE_CONTAINER },
-        dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = COLOR_RUNNING
-            if (isTransparent) {
-                setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
-            }
-        },
-        title = createTextPaint(
-            size = STORY_ROW_TITLE_SIZE,
-            color = COLOR_TEXT_PRIMARY,
-            bold = true,
-            shadow = isTransparent
-        ),
-        pace = createTextPaint(
-            size = STORY_ROW_PACE_SIZE,
-            color = COLOR_RUNNING,
-            bold = true,
-            shadow = isTransparent
-        ).apply { textAlign = Paint.Align.RIGHT },
-        distance = createTextPaint(
-            size = STORY_ROW_METRIC_SIZE,
-            color = COLOR_TEXT_PRIMARY,
-            bold = true,
-            shadow = isTransparent
-        ).apply { textAlign = Paint.Align.RIGHT },
-        duration = createTextPaint(
-            size = STORY_ROW_METRIC_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
-            bold = false,
-            shadow = isTransparent
-        ).apply { textAlign = Paint.Align.RIGHT }
-    )
+    private fun createStorySplitPaints(palette: ShareCardPalette): StorySplitPaints =
+        StorySplitPaints(
+            rowBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surfaceContainer },
+            dot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = palette.running
+                if (palette.isTransparent) {
+                    setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, palette.shadow)
+                }
+            },
+            title = createTextPaint(
+                size = STORY_ROW_TITLE_SIZE,
+                color = palette.textPrimary,
+                bold = true,
+                palette = palette
+            ),
+            pace = createTextPaint(
+                size = STORY_ROW_PACE_SIZE,
+                color = palette.running,
+                bold = true,
+                palette = palette
+            ).apply { textAlign = Paint.Align.RIGHT },
+            distance = createTextPaint(
+                size = STORY_ROW_METRIC_SIZE,
+                color = palette.textPrimary,
+                bold = true,
+                palette = palette
+            ).apply { textAlign = Paint.Align.RIGHT },
+            duration = createTextPaint(
+                size = STORY_ROW_METRIC_SIZE,
+                color = palette.textSecondary,
+                bold = false,
+                palette = palette
+            ).apply { textAlign = Paint.Align.RIGHT }
+        )
 
     private fun drawStorySplitRow(
         canvas: Canvas,
@@ -270,7 +264,7 @@ internal object ShareCardSplitsRenderer {
         canvas: Canvas,
         topY: Float,
         text: String,
-        isTransparent: Boolean
+        palette: ShareCardPalette
     ) {
         val left = (CARD_WIDTH_PX - STORY_OVERFLOW_PILL_WIDTH) / HALF_DIVISOR
         val rect = RectF(
@@ -279,28 +273,32 @@ internal object ShareCardSplitsRenderer {
             left + STORY_OVERFLOW_PILL_WIDTH,
             topY + ShareCardLayout.STORY_OVERFLOW_PILL_HEIGHT
         )
-        if (!isTransparent) {
-            val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = COLOR_SURFACE_CONTAINER }
+        if (!palette.isTransparent) {
+            val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.surfaceContainer }
             canvas.drawRoundRect(rect, CHIP_CORNER_RADIUS, CHIP_CORNER_RADIUS, pillPaint)
         }
         val textPaint = createTextPaint(
             size = STORY_OVERFLOW_TEXT_SIZE,
-            color = if (isTransparent) COLOR_TEXT_PRIMARY else COLOR_TEXT_SECONDARY,
+            color = palette.textSecondary,
             bold = true,
-            shadow = isTransparent
+            palette = palette
         ).apply { textAlign = Paint.Align.CENTER }
         val baseline = rect.centerY() + STORY_OVERFLOW_TEXT_SIZE * TEXT_VERTICAL_CENTER_BIAS
         canvas.drawText(text, rect.centerX(), baseline, textPaint)
     }
 
-    private fun createTextPaint(size: Float, color: Int, bold: Boolean, shadow: Boolean): Paint =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = size
-            this.color = color
-            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            fontFeatureSettings = "tnum"
-            if (shadow) {
-                setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, COLOR_SHADOW)
-            }
+    private fun createTextPaint(
+        size: Float,
+        color: Int,
+        bold: Boolean,
+        palette: ShareCardPalette
+    ): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = size
+        this.color = color
+        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        fontFeatureSettings = "tnum"
+        if (palette.isTransparent) {
+            setShadowLayer(SHADOW_RADIUS, 0f, SHADOW_DY, palette.shadow)
         }
+    }
 }

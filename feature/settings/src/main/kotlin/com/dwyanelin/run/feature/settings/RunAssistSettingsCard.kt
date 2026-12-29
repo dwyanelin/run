@@ -30,9 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.domain.model.AudioCueConfig
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 
@@ -51,7 +48,7 @@ internal fun RunAssistSettingsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -159,13 +156,14 @@ private fun AutoLapOptionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     val bgColor = if (selected) {
-        PureRunRunningAccent.copy(alpha = 0.16f)
+        accent.copy(alpha = 0.14f)
     } else {
-        PureRunSurfaceContainer
+        MaterialTheme.colorScheme.surfaceContainer
     }
-    val borderColor = if (selected) PureRunRunningAccent else Color.Transparent
-    val textColor = if (selected) PureRunRunningAccent else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) accent else Color.Transparent
+    val textColor = if (selected) accent else MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier
@@ -218,7 +216,7 @@ private fun AssistToggleRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                checkedTrackColor = PureRunRunningAccent
+                checkedTrackColor = MaterialTheme.colorScheme.primary
             )
         )
     }

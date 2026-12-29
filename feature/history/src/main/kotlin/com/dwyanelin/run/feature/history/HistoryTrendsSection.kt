@@ -35,9 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
 import com.dwyanelin.run.core.domain.model.Pace
 import com.dwyanelin.run.core.domain.model.TrendGranularity
 import kotlin.math.max
@@ -109,7 +106,7 @@ private fun TrendsEmptyCard() {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 24.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -134,7 +131,7 @@ private fun TrendsKpiSummaryCard(trends: HistoryTrendsUiModel) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -162,7 +159,11 @@ private fun TrendKpiColumn(label: String, value: String, accent: Boolean) {
         Text(
             text = value,
             style = PureRunNumericStyles.secondaryMetric,
-            color = if (accent) PureRunRunningAccent else MaterialTheme.colorScheme.onSurface
+            color = if (accent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -182,12 +183,14 @@ private fun RunningDistanceBarChartCard(
     val selected = selectedIndex?.let { buckets.getOrNull(it) }
     val maxKm = max(buckets.maxOfOrNull { it.runningDistanceKm } ?: 0.0, 1.0)
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = GRID_LINE_ALPHA)
+    val runningAccent = MaterialTheme.colorScheme.primary
+    val emptyBarColor = MaterialTheme.colorScheme.surfaceContainer
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -210,7 +213,7 @@ private fun RunningDistanceBarChartCard(
                         selected.workoutCount
                     ),
                     style = PureRunNumericStyles.tableMetric,
-                    color = PureRunRunningAccent
+                    color = runningAccent
                 )
             }
         }
@@ -257,9 +260,9 @@ private fun RunningDistanceBarChartCard(
                 val left = index * slotWidth + (slotWidth - barWidth) / 2f
                 val top = size.height - barHeight
                 val barColor = when {
-                    bucket.runningDistanceKm <= 0.0 -> PureRunSurfaceContainer
-                    index == selectedIndex -> PureRunRunningAccent
-                    else -> PureRunRunningAccent.copy(alpha = BAR_UNSELECTED_ALPHA)
+                    bucket.runningDistanceKm <= 0.0 -> emptyBarColor
+                    index == selectedIndex -> runningAccent
+                    else -> runningAccent.copy(alpha = BAR_UNSELECTED_ALPHA)
                 }
                 drawRoundRect(
                     color = barColor,
@@ -291,12 +294,13 @@ private fun RunningPaceTrendChartCard(
     val fastLabel = Pace(minSec.coerceIn(Pace.MIN_SECONDS_PER_KM, Pace.MAX_SECONDS_PER_KM)).format()
     val slowLabel = Pace(maxSec.coerceIn(Pace.MIN_SECONDS_PER_KM, Pace.MAX_SECONDS_PER_KM)).format()
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = GRID_LINE_ALPHA)
+    val runningAccent = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -325,7 +329,7 @@ private fun RunningPaceTrendChartCard(
                         selected.averagePaceText
                     ),
                     style = PureRunNumericStyles.tableMetric,
-                    color = PureRunRunningAccent
+                    color = runningAccent
                 )
             }
         }
@@ -389,7 +393,7 @@ private fun RunningPaceTrendChartCard(
             if (overallAveragePaceSeconds != null) {
                 val avgY = paceToY(overallAveragePaceSeconds)
                 drawLine(
-                    color = PureRunRunningAccent.copy(alpha = PACE_AVG_LINE_ALPHA),
+                    color = runningAccent.copy(alpha = PACE_AVG_LINE_ALPHA),
                     start = Offset(0f, avgY),
                     end = Offset(size.width, avgY),
                     strokeWidth = 1.2.dp.toPx(),
@@ -410,7 +414,7 @@ private fun RunningPaceTrendChartCard(
                 val (currIdx, currOffset) = points[i]
                 val isConsecutive = currIdx - prevIdx == 1
                 drawLine(
-                    color = PureRunRunningAccent,
+                    color = runningAccent,
                     start = prevOffset,
                     end = currOffset,
                     strokeWidth = 2.8.dp.toPx(),
@@ -423,13 +427,13 @@ private fun RunningPaceTrendChartCard(
                 val isSelected = idx == selectedIndex
                 if (isSelected) {
                     drawCircle(
-                        color = PureRunRunningAccent.copy(alpha = DOT_HALO_ALPHA),
+                        color = runningAccent.copy(alpha = DOT_HALO_ALPHA),
                         radius = 12.dp.toPx(),
                         center = center
                     )
                 }
                 drawCircle(
-                    color = PureRunRunningAccent,
+                    color = runningAccent,
                     radius = if (isSelected) 6.dp.toPx() else 4.5.dp.toPx(),
                     center = center
                 )
@@ -451,7 +455,7 @@ private fun TrendXAxisLabels(buckets: List<TrendBucketUiModel>, selectedIndex: I
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 ),
                 color = if (isSelected) {
-                    PureRunRunningAccent
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -470,13 +474,14 @@ internal fun TrendPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     val bgColor = if (selected) {
-        PureRunRunningAccent.copy(alpha = 0.16f)
+        accent.copy(alpha = 0.14f)
     } else {
-        PureRunSurfaceContainer
+        MaterialTheme.colorScheme.surfaceContainer
     }
-    val borderColor = if (selected) PureRunRunningAccent else Color.Transparent
-    val textColor = if (selected) PureRunRunningAccent else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) accent else Color.Transparent
+    val textColor = if (selected) accent else MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier

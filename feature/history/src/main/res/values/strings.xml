@@ -36,6 +36,7 @@
     <string name="share_section_style">卡片風格</string>
     <string name="share_style_pure_route">純路線海報</string>
     <string name="share_style_dark_map">暗黑地圖</string>
+    <string name="share_style_light_map">淺色地圖</string>
     <string name="share_style_sticker">透明貼紙</string>
     <string name="share_toggle_splits">顯示跑步分段配速</string>
     <string name="share_cta_share">分享圖片</string>
