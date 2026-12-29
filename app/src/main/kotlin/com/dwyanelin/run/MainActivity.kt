@@ -8,7 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -17,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dwyanelin.run.core.data.updater.PlayUpdateFlowLauncher
 import com.dwyanelin.run.core.designsystem.theme.PureRunTheme
 import com.dwyanelin.run.navigation.PureRunNavHost
+import com.dwyanelin.run.theme.AppThemeViewModel
 import com.dwyanelin.run.updater.AppUpdateUiState
 import com.dwyanelin.run.updater.AppUpdateViewModel
 import com.dwyanelin.run.updater.UpdateCheckStatus
@@ -30,13 +33,32 @@ public class MainActivity : ComponentActivity() {
     internal lateinit var playUpdateFlowLauncher: PlayUpdateFlowLauncher
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            PureRunTheme {
+            val themeViewModel: AppThemeViewModel = hiltViewModel()
+            val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
+            val isDarkTheme = themeMode.resolveDarkTheme(
+                isSystemInDarkTheme = isSystemInDarkTheme()
+            )
+
+            DisposableEffect(isDarkTheme) {
+                val barStyle = if (isDarkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+                onDispose {}
+            }
+
+            PureRunTheme(darkTheme = isDarkTheme) {
                 PureRunAppShell(playUpdateFlowLauncher = playUpdateFlowLauncher)
             }
         }

@@ -19,6 +19,7 @@ import com.dwyanelin.run.core.data.location.RunSessionCoordinator
 import com.dwyanelin.run.core.data.power.AndroidPowerSaveMonitor
 import com.dwyanelin.run.core.data.preferences.DataStoreDetectionConfigRepository
 import com.dwyanelin.run.core.data.preferences.DataStoreRunAssistConfigRepository
+import com.dwyanelin.run.core.data.preferences.DataStoreThemePreferenceRepository
 import com.dwyanelin.run.core.data.updater.GooglePlayAppUpdateClient
 import com.dwyanelin.run.core.data.updater.PlayAppUpdateClient
 import com.dwyanelin.run.core.data.updater.PlayAppUpdateRepository
@@ -31,6 +32,7 @@ import com.dwyanelin.run.core.domain.port.LocationStream
 import com.dwyanelin.run.core.domain.port.PowerSaveMonitor
 import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
 import com.dwyanelin.run.core.domain.port.StepStream
+import com.dwyanelin.run.core.domain.port.ThemePreferenceRepository
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import com.dwyanelin.run.core.domain.port.WorkoutRepository
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -69,6 +71,12 @@ public abstract class DataBindsModule {
     public abstract fun bindRunAssistConfigRepository(
         impl: DataStoreRunAssistConfigRepository
     ): RunAssistConfigRepository
+
+    @Binds
+    @Singleton
+    public abstract fun bindThemePreferenceRepository(
+        impl: DataStoreThemePreferenceRepository
+    ): ThemePreferenceRepository
 
     @Binds
     @Singleton

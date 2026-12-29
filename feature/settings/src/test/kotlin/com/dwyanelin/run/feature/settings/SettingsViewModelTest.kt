@@ -1,6 +1,7 @@
 package com.dwyanelin.run.feature.settings
 
 import app.cash.turbine.test
+import com.dwyanelin.run.core.domain.model.AppThemeMode
 import com.dwyanelin.run.core.domain.model.AudioCueConfig
 import com.dwyanelin.run.core.domain.model.AudioCueEvent
 import com.dwyanelin.run.core.domain.model.AutoLapOption
@@ -12,6 +13,7 @@ import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
 import com.dwyanelin.run.core.domain.port.AudioCueSpeaker
 import com.dwyanelin.run.core.domain.port.DetectionConfigRepository
 import com.dwyanelin.run.core.domain.port.RunAssistConfigRepository
+import com.dwyanelin.run.core.domain.port.ThemePreferenceRepository
 import com.dwyanelin.run.core.domain.port.WorkoutBackupRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +64,18 @@ class SettingsViewModelTest {
         }
     }
 
+    private class FakeThemePreferenceRepository : ThemePreferenceRepository {
+        val state = MutableStateFlow(AppThemeMode.default())
+
+        override fun observeThemeMode(): Flow<AppThemeMode> = state
+
+        override suspend fun getThemeMode(): AppThemeMode = state.value
+
+        override suspend fun setThemeMode(mode: AppThemeMode) {
+            state.value = mode
+        }
+    }
+
     private class FakeAudioCueSpeaker : AudioCueSpeaker {
         val samplePlayingFlow = MutableStateFlow(false)
         override val isSamplePlaying: Flow<Boolean> = samplePlayingFlow
@@ -106,6 +120,7 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(
             repo,
             FakeRunAssistConfigRepository(),
+            FakeThemePreferenceRepository(),
             FakeAudioCueSpeaker(),
             FakeWorkoutBackupRepository()
         )
@@ -152,6 +167,7 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(
             FakeDetectionConfigRepository(),
             FakeRunAssistConfigRepository(),
+            FakeThemePreferenceRepository(),
             FakeAudioCueSpeaker(),
             backupRepo
         )
@@ -210,6 +226,7 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(
             FakeDetectionConfigRepository(),
             assistRepo,
+            FakeThemePreferenceRepository(),
             speaker,
             FakeWorkoutBackupRepository()
         )
@@ -264,6 +281,37 @@ class SettingsViewModelTest {
             viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked)
             runCurrent()
             assertEquals(2, speaker.sampleSpeakCount)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `observes and updates theme mode selection`() = runTest {
+        val themeRepo = FakeThemePreferenceRepository()
+        val viewModel = SettingsViewModel(
+            FakeDetectionConfigRepository(),
+            FakeRunAssistConfigRepository(),
+            themeRepo,
+            FakeAudioCueSpeaker(),
+            FakeWorkoutBackupRepository()
+        )
+
+        viewModel.uiState.test {
+            assertEquals(AppThemeMode.SYSTEM, awaitItem().themeMode)
+
+            viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.LIGHT))
+            runCurrent()
+            assertEquals(AppThemeMode.LIGHT, expectMostRecentItem().themeMode)
+            assertEquals(AppThemeMode.LIGHT, themeRepo.state.value)
+
+            viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.DARK))
+            runCurrent()
+            assertEquals(AppThemeMode.DARK, expectMostRecentItem().themeMode)
+            assertEquals(AppThemeMode.DARK, themeRepo.state.value)
+
+            viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.SYSTEM))
+            runCurrent()
+            assertEquals(AppThemeMode.SYSTEM, expectMostRecentItem().themeMode)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -56,10 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dwyanelin.run.core.designsystem.theme.PureRunBackground
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunIsDarkTheme
 import com.dwyanelin.run.core.domain.model.ShareCardAspectRatio
 import com.dwyanelin.run.core.domain.model.ShareCardConfig
 import com.dwyanelin.run.core.domain.model.ShareCardContent
@@ -126,15 +123,17 @@ internal fun SharePreviewBottomSheet(
         )
     }
 
+    val isDarkTheme = LocalPureRunIsDarkTheme.current
     var renderedBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(content, dateTimeText, mapSnapshot, labels) {
+    LaunchedEffect(content, dateTimeText, mapSnapshot, labels, isDarkTheme) {
         val nextBitmap = withContext(Dispatchers.Default) {
             ShareCardRenderer.render(
                 content = content,
                 dateTimeText = dateTimeText,
                 labels = labels,
-                mapSnapshot = mapSnapshot
+                mapSnapshot = mapSnapshot,
+                isDarkTheme = isDarkTheme
             )
         }
         renderedBitmap = nextBitmap
@@ -143,7 +142,7 @@ internal fun SharePreviewBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = PureRunSurface
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -198,7 +197,13 @@ internal fun SharePreviewBottomSheet(
                         modifier = Modifier.weight(1f)
                     )
                     ShareOptionPill(
-                        text = stringResource(R.string.share_style_dark_map),
+                        text = stringResource(
+                            if (isDarkTheme) {
+                                R.string.share_style_dark_map
+                            } else {
+                                R.string.share_style_light_map
+                            }
+                        ),
                         selected = config.style == ShareCardStyle.DARK_MAP,
                         onClick = { onSelectStyle(ShareCardStyle.DARK_MAP) },
                         modifier = Modifier.weight(1f)
@@ -217,7 +222,7 @@ internal fun SharePreviewBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(PureRunSurfaceContainer)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -232,7 +237,7 @@ internal fun SharePreviewBottomSheet(
                         onCheckedChange = onToggleRunningSplits,
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = PureRunRunningAccent
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -270,7 +275,7 @@ internal fun SharePreviewBottomSheet(
                         .height(52.dp),
                     shape = RoundedCornerShape(26.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PureRunRunningAccent,
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
@@ -308,7 +313,7 @@ private fun ShareCardPreviewFrame(
             .fillMaxWidth()
             .height(310.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(PureRunBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(12.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -332,7 +337,7 @@ private fun ShareCardPreviewFrame(
                 )
             } else {
                 CircularProgressIndicator(
-                    color = PureRunRunningAccent,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(28.dp)
                 )
             }
@@ -380,13 +385,14 @@ private fun ShareOptionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     val bgColor = if (selected) {
-        PureRunRunningAccent.copy(alpha = 0.16f)
+        accent.copy(alpha = 0.14f)
     } else {
-        PureRunSurfaceContainer
+        MaterialTheme.colorScheme.surfaceContainer
     }
-    val borderColor = if (selected) PureRunRunningAccent else Color.Transparent
-    val textColor = if (selected) PureRunRunningAccent else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) accent else Color.Transparent
+    val textColor = if (selected) accent else MaterialTheme.colorScheme.onSurface
 
     Box(
         modifier = modifier

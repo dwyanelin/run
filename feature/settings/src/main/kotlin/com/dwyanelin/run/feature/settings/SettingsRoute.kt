@@ -50,11 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dwyanelin.run.core.designsystem.theme.PureRunBackground
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
+import com.dwyanelin.run.core.domain.model.AppThemeMode
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
@@ -153,6 +150,7 @@ public fun SettingsRoute(
             viewModel.onIntent(SettingsUiIntent.OnAudioCueModeTransitionsChanged(it))
         },
         onTestAudioCueClicked = { viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked) },
+        onThemeModeSelected = { viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(it)) },
         onExportBackupClicked = { viewModel.onIntent(SettingsUiIntent.OnExportBackupClicked) },
         onImportBackupClicked = {
             openDocumentLauncher.launch(arrayOf(MIME_TYPE_JSON, "text/plain", "*/*"))
@@ -183,11 +181,12 @@ public fun SettingsScreen(
     onAudioCueEnabledChanged: (Boolean) -> Unit = {},
     onAudioCueHeadsetOnlyChanged: (Boolean) -> Unit = {},
     onAudioCueModeTransitionsChanged: (Boolean) -> Unit = {},
-    onTestAudioCueClicked: () -> Unit = {}
+    onTestAudioCueClicked: () -> Unit = {},
+    onThemeModeSelected: (AppThemeMode) -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = PureRunBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.settings_title)) },
@@ -200,7 +199,7 @@ public fun SettingsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PureRunBackground,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground
                 )
@@ -234,6 +233,11 @@ public fun SettingsScreen(
                 onTestAudioCueClicked = onTestAudioCueClicked
             )
 
+            AppearanceSettingsCard(
+                selectedThemeMode = state.themeMode,
+                onSelectThemeMode = onThemeModeSelected
+            )
+
             LocalDataBackupCard(
                 backupStatus = state.backupStatus,
                 onExportBackupClicked = onExportBackupClicked,
@@ -261,7 +265,7 @@ private fun LocalDataBackupCard(
     val statusText = backupStatusLabel(backupStatus)
     val statusColor = when (backupStatus) {
         is BackupStatus.Exported,
-        is BackupStatus.Imported -> PureRunRunningAccent
+        is BackupStatus.Imported -> MaterialTheme.colorScheme.primary
 
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -270,7 +274,7 @@ private fun LocalDataBackupCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -383,7 +387,7 @@ private fun DetectionThresholdsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -409,7 +413,7 @@ private fun DetectionThresholdsCard(
                 .coerceIn(RUN_TO_WALK_SLIDER_MIN, RUN_TO_WALK_SLIDER_MAX),
             valueRange = RUN_TO_WALK_SLIDER_MIN..RUN_TO_WALK_SLIDER_MAX,
             steps = RUN_TO_WALK_SLIDER_STEPS,
-            accentColor = PureRunWalkingAccent,
+            accentColor = MaterialTheme.colorScheme.secondary,
             onValueChange = { onRunToWalkChanged(it.toDouble()) }
         )
 
@@ -424,7 +428,7 @@ private fun DetectionThresholdsCard(
                 .coerceIn(WALK_TO_RUN_SLIDER_MIN, WALK_TO_RUN_SLIDER_MAX),
             valueRange = WALK_TO_RUN_SLIDER_MIN..WALK_TO_RUN_SLIDER_MAX,
             steps = WALK_TO_RUN_SLIDER_STEPS,
-            accentColor = PureRunRunningAccent,
+            accentColor = MaterialTheme.colorScheme.primary,
             onValueChange = { onWalkToRunChanged(it.toDouble()) }
         )
 
@@ -442,7 +446,7 @@ private fun DetectionThresholdsCard(
                 Text(
                     text = stringResource(R.string.settings_debounce_value, state.debounceSeconds),
                     style = PureRunNumericStyles.tableMetric,
-                    color = PureRunRunningAccent
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             val minDebounce = DetectionConfig.MIN_DEBOUNCE_SECONDS.toFloat()
@@ -453,8 +457,8 @@ private fun DetectionThresholdsCard(
                 valueRange = minDebounce..maxDebounce,
                 steps = DEBOUNCE_SLIDER_STEPS,
                 colors = SliderDefaults.colors(
-                    thumbColor = PureRunRunningAccent,
-                    activeTrackColor = PureRunRunningAccent
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary
                 )
             )
             Text(
@@ -530,7 +534,7 @@ private fun AboutAndUpdateCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

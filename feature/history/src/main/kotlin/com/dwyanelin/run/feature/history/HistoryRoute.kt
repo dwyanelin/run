@@ -38,11 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.dwyanelin.run.core.designsystem.theme.PureRunBackground
-import com.dwyanelin.run.core.designsystem.theme.PureRunDangerAccent
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
 import com.dwyanelin.run.core.domain.model.TrendGranularity
 
 @Composable
@@ -91,7 +87,7 @@ public fun HistoryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = PureRunBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(text = stringResource(R.string.history_title)) },
@@ -104,7 +100,7 @@ public fun HistoryScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = PureRunBackground,
+                    containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground,
                     navigationIconContentColor = MaterialTheme.colorScheme.onBackground
                 )
@@ -118,7 +114,7 @@ public fun HistoryScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator(color = PureRunRunningAccent)
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
             Column(
@@ -212,7 +208,7 @@ private fun HistoryWorkoutCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(PureRunSurface)
+            .background(MaterialTheme.colorScheme.surface)
             .clickable(onClick = onClick)
             .padding(16.dp)
     ) {
@@ -264,7 +260,11 @@ private fun HistoryMetricColumn(label: String, value: String, accent: Boolean) {
         Text(
             text = value,
             style = PureRunNumericStyles.secondaryMetric,
-            color = if (accent) PureRunRunningAccent else MaterialTheme.colorScheme.onSurface
+            color = if (accent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
         )
         Text(
             text = label,
@@ -284,7 +284,7 @@ internal fun DeleteWorkoutConfirmationDialog(onDismiss: () -> Unit, onConfirm: (
             TextButton(onClick = onConfirm) {
                 Text(
                     text = stringResource(R.string.history_delete_confirm),
-                    color = PureRunDangerAccent
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         },

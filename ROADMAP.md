@@ -41,5 +41,12 @@ High-level version plan for this project. Detailed requirements, domain rules, a
   - Non-blocking Material 3 warning banner on the Run screen (`省電模式可能在鎖定螢幕時暫停 GPS` + one-tap `前往關閉` shortcut to system Battery Saver settings) and synchronized ongoing workout notification warning; 100% invisible when Battery Saver is off.
   - Explicit Taiwan Traditional Chinese (`zh-TW`) UI copy standards codified in `AGENTS.md`.
 
+## v2.3 — Adaptive Light Mode & System Theme (Completed)
+- **Spec**: [docs/v2.3-spec.md](docs/v2.3-spec.md)
+- **Focus**:
+  - Material 3 Adaptive Light & Dark Theme (`跟隨系統` / `淺色` / `深色`, default `跟隨系統`) via a 3-way `SingleChoiceSegmentedButtonRow` in Settings (`外觀顯示`, below `自動分段與語音播報`) with zero clutter added to the Run screen.
+  - Outdoor high-contrast cool-neutral daylight palette (WCAG AA+ >= 4.5:1 deep sport green / deep amber-orange / deep red), symmetric minimal `LightMapStyle`, dynamic edge-to-edge system bars, and theme-aware Social Share Cards (`PURE_ROUTE` & map card follow theme; `TRANSPARENT_STICKER` stays white + shadow).
+  - Pure `:core:domain` `AppThemeMode` & `ThemePreferenceRepository` with 100% Kover coverage and Preferences DataStore persistence.
+
 ## v3 — Future Ideas (Planned)
 - Optional auto-pause toggle when standing still.

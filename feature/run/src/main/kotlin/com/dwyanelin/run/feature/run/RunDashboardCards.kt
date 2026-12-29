@@ -56,10 +56,6 @@ import com.dwyanelin.run.core.designsystem.component.ModeStatusPill
 import com.dwyanelin.run.core.designsystem.component.SegmentBreakdownRow
 import com.dwyanelin.run.core.designsystem.component.SegmentRowUiModel
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
-import com.dwyanelin.run.core.designsystem.theme.PureRunRunningAccent
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurface
-import com.dwyanelin.run.core.designsystem.theme.PureRunSurfaceContainer
-import com.dwyanelin.run.core.designsystem.theme.PureRunWalkingAccent
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.GpsReadiness
 import com.dwyanelin.run.core.domain.model.SegmentType
@@ -75,11 +71,12 @@ internal fun RunTopOverlayBar(
     onStepPillClicked: () -> Unit = {}
 ) {
     val (gpsDotColor, gpsTextRes) = when (gpsReadiness) {
-        GpsReadiness.READY -> PureRunRunningAccent to R.string.run_gps_ready
-        GpsReadiness.SEARCHING -> PureRunWalkingAccent to R.string.run_gps_searching
+        GpsReadiness.READY -> MaterialTheme.colorScheme.primary to R.string.run_gps_ready
+        GpsReadiness.SEARCHING -> MaterialTheme.colorScheme.secondary to R.string.run_gps_searching
         GpsReadiness.PERMISSION_REQUIRED ->
             MaterialTheme.colorScheme.onSurfaceVariant to R.string.run_gps_permission_needed
     }
+    val pillBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
 
     Row(
         modifier = modifier
@@ -90,8 +87,10 @@ internal fun RunTopOverlayBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Surface(
-            color = PureRunSurface.copy(alpha = 0.90f),
-            shape = CircleShape
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            shape = CircleShape,
+            border = pillBorder,
+            shadowElevation = 2.dp
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -120,8 +119,10 @@ internal fun RunTopOverlayBar(
 
         if (!isWorkoutActive) {
             Surface(
-                color = PureRunSurface.copy(alpha = 0.90f),
-                shape = CircleShape
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shape = CircleShape,
+                border = pillBorder,
+                shadowElevation = 2.dp
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onNavigateToHistory) {
@@ -152,8 +153,10 @@ internal fun RunTopOverlayBar(
             }
             Surface(
                 modifier = pillModifier,
-                color = PureRunSurface.copy(alpha = 0.90f),
-                shape = CircleShape
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shape = CircleShape,
+                border = pillBorder,
+                shadowElevation = 2.dp
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -163,7 +166,7 @@ internal fun RunTopOverlayBar(
                         imageVector = Icons.AutoMirrored.Outlined.DirectionsWalk,
                         contentDescription = null,
                         tint = if (isStepsAvailable) {
-                            PureRunRunningAccent
+                            MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
@@ -191,13 +194,15 @@ internal fun BatterySaverWarningBanner(
     onOpenBatterySaverSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val warningAccent = MaterialTheme.colorScheme.secondary
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        color = PureRunSurface.copy(alpha = 0.94f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, PureRunWalkingAccent.copy(alpha = 0.55f))
+        border = BorderStroke(1.dp, warningAccent.copy(alpha = 0.55f)),
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier
@@ -208,7 +213,7 @@ internal fun BatterySaverWarningBanner(
             Icon(
                 imageVector = Icons.Outlined.BatteryAlert,
                 contentDescription = null,
-                tint = PureRunWalkingAccent,
+                tint = warningAccent,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
@@ -225,7 +230,7 @@ internal fun BatterySaverWarningBanner(
                 Text(
                     text = stringResource(R.string.run_battery_saver_action),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = PureRunWalkingAccent,
+                    color = warningAccent,
                     maxLines = 1
                 )
             }
@@ -243,9 +248,10 @@ internal fun ReadyToRunBottomPanel(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PureRunSurface,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        tonalElevation = 4.dp
+        tonalElevation = 4.dp,
+        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -275,7 +281,7 @@ internal fun ReadyToRunBottomPanel(
                     .height(58.dp),
                 shape = RoundedCornerShape(29.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PureRunRunningAccent,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
@@ -299,7 +305,7 @@ private fun PermissionRationaleCard(onRetryClicked: () -> Unit, onOpenSettingsCl
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(PureRunSurfaceContainer)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(16.dp)
     ) {
         Text(
@@ -343,9 +349,10 @@ internal fun ActiveWorkoutBottomPanel(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = PureRunSurface,
+        color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        tonalElevation = 6.dp
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -363,7 +370,7 @@ internal fun ActiveWorkoutBottomPanel(
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(PureRunSurfaceContainer)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .clickable(onClick = onToggleSegmentSheet)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -423,9 +430,10 @@ internal fun ActiveWorkoutBottomPanel(
                         .height(56.dp),
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = PureRunSurfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
-                        disabledContainerColor = PureRunSurfaceContainer.copy(alpha = 0.50f),
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                            .copy(alpha = 0.50f),
                         disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                             .copy(alpha = 0.60f)
                     )
@@ -465,7 +473,7 @@ private fun PrimaryPaceHeroBlock(paceText: String, isFrozenForWalking: Boolean) 
         stringResource(R.string.run_primary_pace_caption_running)
     }
     val captionColor = if (isFrozenForWalking) {
-        PureRunWalkingAccent
+        MaterialTheme.colorScheme.secondary
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -509,7 +517,7 @@ private fun SecondaryMetricsGrid(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(PureRunSurfaceContainer)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {

@@ -1,47 +1,101 @@
 package com.dwyanelin.run.core.designsystem.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-public val PureRunBackground: Color = Color(0xFF0E1116)
-public val PureRunSurface: Color = Color(0xFF161B22)
-public val PureRunSurfaceContainer: Color = Color(0xFF1F2630)
-public val PureRunSurfaceHigh: Color = Color(0xFF28313D)
-public val PureRunRunningAccent: Color = Color(0xFFA8FF60)
-public val PureRunWalkingAccent: Color = Color(0xFFFFB74D)
-public val PureRunDangerAccent: Color = Color(0xFFFF5252)
-public val PureRunOnSurfacePrimary: Color = Color(0xFFF0F6FC)
-public val PureRunOnSurfaceSecondary: Color = Color(0xFFB1BAC4)
+// Dark OLED Cool-Slate Palette
+private val DarkBackground: Color = Color(0xFF0E1116)
+private val DarkSurface: Color = Color(0xFF161B22)
+private val DarkSurfaceContainer: Color = Color(0xFF1F2630)
+private val DarkSurfaceHigh: Color = Color(0xFF28313D)
+private val DarkRunningAccent: Color = Color(0xFFA8FF60)
+private val DarkWalkingAccent: Color = Color(0xFFFFB74D)
+private val DarkDangerAccent: Color = Color(0xFFFF5252)
+private val DarkOnSurfacePrimary: Color = Color(0xFFF0F6FC)
+private val DarkOnSurfaceSecondary: Color = Color(0xFFB1BAC4)
+private val DarkOutline: Color = Color(0xFF303844)
+private val DarkOutlineVariant: Color = Color(0xFF242B35)
+
+// Light Outdoor High-Contrast Cool-Neutral Palette (WCAG AA+ >= 4.5:1)
+private val LightBackground: Color = Color(0xFFF6F8FA)
+private val LightSurface: Color = Color(0xFFFFFFFF)
+private val LightSurfaceContainer: Color = Color(0xFFEAEEF3)
+private val LightSurfaceHigh: Color = Color(0xFFDFE5EC)
+private val LightRunningAccent: Color = Color(0xFF157A2E)
+private val LightWalkingAccent: Color = Color(0xFFB45309)
+private val LightDangerAccent: Color = Color(0xFFC62828)
+private val LightOnSurfacePrimary: Color = Color(0xFF0F172A)
+private val LightOnSurfaceSecondary: Color = Color(0xFF475569)
+private val LightOutline: Color = Color(0xFFCBD5E1)
+private val LightOutlineVariant: Color = Color(0xFFE2E8F0)
 
 private val PureRunDarkColorScheme = darkColorScheme(
-    primary = PureRunRunningAccent,
+    primary = DarkRunningAccent,
     onPrimary = Color(0xFF0A1400),
     primaryContainer = Color(0xFF1F350B),
-    onPrimaryContainer = PureRunRunningAccent,
-    secondary = PureRunWalkingAccent,
+    onPrimaryContainer = DarkRunningAccent,
+    secondary = DarkWalkingAccent,
     onSecondary = Color(0xFF261600),
     secondaryContainer = Color(0xFF38270B),
-    onSecondaryContainer = PureRunWalkingAccent,
-    error = PureRunDangerAccent,
+    onSecondaryContainer = DarkWalkingAccent,
+    error = DarkDangerAccent,
     onError = Color(0xFF280003),
-    background = PureRunBackground,
-    onBackground = PureRunOnSurfacePrimary,
-    surface = PureRunSurface,
-    onSurface = PureRunOnSurfacePrimary,
-    surfaceVariant = PureRunSurfaceContainer,
-    onSurfaceVariant = PureRunOnSurfaceSecondary,
-    surfaceContainer = PureRunSurfaceContainer,
-    surfaceContainerHigh = PureRunSurfaceHigh,
-    outline = Color(0xFF303844)
+    background = DarkBackground,
+    onBackground = DarkOnSurfacePrimary,
+    surface = DarkSurface,
+    onSurface = DarkOnSurfacePrimary,
+    surfaceVariant = DarkSurfaceContainer,
+    onSurfaceVariant = DarkOnSurfaceSecondary,
+    surfaceContainer = DarkSurfaceContainer,
+    surfaceContainerHigh = DarkSurfaceHigh,
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant
 )
 
+private val PureRunLightColorScheme = lightColorScheme(
+    primary = LightRunningAccent,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCFCE7),
+    onPrimaryContainer = Color(0xFF0B4619),
+    secondary = LightWalkingAccent,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFEF3C7),
+    onSecondaryContainer = Color(0xFF78350F),
+    error = LightDangerAccent,
+    onError = Color.White,
+    background = LightBackground,
+    onBackground = LightOnSurfacePrimary,
+    surface = LightSurface,
+    onSurface = LightOnSurfacePrimary,
+    surfaceVariant = LightSurfaceContainer,
+    onSurfaceVariant = LightOnSurfaceSecondary,
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceHigh,
+    outline = LightOutline,
+    outlineVariant = LightOutlineVariant
+)
+
+public val LocalPureRunIsDarkTheme: ProvidableCompositionLocal<Boolean> =
+    staticCompositionLocalOf { true }
+
 @Composable
-public fun PureRunTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = PureRunDarkColorScheme,
-        typography = PureRunTypography,
-        content = content
-    )
+public fun PureRunTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit
+) {
+    val colorScheme = if (darkTheme) PureRunDarkColorScheme else PureRunLightColorScheme
+    CompositionLocalProvider(LocalPureRunIsDarkTheme provides darkTheme) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = PureRunTypography,
+            content = content
+        )
+    }
 }
