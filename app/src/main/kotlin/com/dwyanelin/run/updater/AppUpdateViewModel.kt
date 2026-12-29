@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dwyanelin.run.core.domain.model.AppUpdateInstallState
 import com.dwyanelin.run.core.domain.model.UpdateCheckResult
+import com.dwyanelin.run.core.domain.port.ActiveRunController
 import com.dwyanelin.run.core.domain.port.AppUpdateRepository
+import com.dwyanelin.run.core.domain.port.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,10 +37,16 @@ public data class AppUpdateUiState(
 
 @HiltViewModel
 public class AppUpdateViewModel @Inject constructor(
-    private val updateRepository: AppUpdateRepository
+    private val updateRepository: AppUpdateRepository,
+    private val activeRunController: ActiveRunController,
+    private val clock: Clock
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(AppUpdateUiState())
     public val uiState: StateFlow<AppUpdateUiState> = mutableUiState.asStateFlow()
+
+    private var lastAutoCheckTimeMillis: Long? = null
+    private var dismissedAvailableVersionCode: Int? = null
+    private var dismissedInstallReady: Boolean = false
 
     init {
         observeInstallState()
@@ -55,12 +63,16 @@ public class AppUpdateViewModel @Inject constructor(
                         )
                     }
 
-                    AppUpdateInstallState.DOWNLOADED -> mutableUiState.update {
-                        it.copy(
-                            checkStatus = UpdateCheckStatus.DOWNLOADED,
-                            showAvailableDialog = false,
-                            showInstallReadyDialog = true
-                        )
+                    AppUpdateInstallState.DOWNLOADED -> {
+                        dismissedInstallReady = false
+                        val showDialog = !isWorkoutActive()
+                        mutableUiState.update {
+                            it.copy(
+                                checkStatus = UpdateCheckStatus.DOWNLOADED,
+                                showAvailableDialog = false,
+                                showInstallReadyDialog = showDialog
+                            )
+                        }
                     }
 
                     AppUpdateInstallState.INSTALLING -> mutableUiState.update {
@@ -84,66 +96,112 @@ public class AppUpdateViewModel @Inject constructor(
         }
     }
 
+    public fun onAppResumed() {
+        if (!shouldRunResumeCheck()) {
+            return
+        }
+        lastAutoCheckTimeMillis = clock.currentTimeMillis()
+        checkForUpdate(userInitiated = false)
+    }
+
     public fun checkForUpdate(userInitiated: Boolean) {
-        if (mutableUiState.value.checkStatus == UpdateCheckStatus.CHECKING) {
+        val currentStatus = mutableUiState.value.checkStatus
+        if (currentStatus == UpdateCheckStatus.CHECKING ||
+            currentStatus == UpdateCheckStatus.INSTALLING
+        ) {
             return
         }
         if (userInitiated) {
+            dismissedAvailableVersionCode = null
+            dismissedInstallReady = false
             mutableUiState.update { it.copy(checkStatus = UpdateCheckStatus.CHECKING) }
+        } else {
+            lastAutoCheckTimeMillis = clock.currentTimeMillis()
         }
         viewModelScope.launch {
-            when (val result = updateRepository.checkForUpdate()) {
-                is UpdateCheckResult.UpdateAvailable -> mutableUiState.update {
+            val result = updateRepository.checkForUpdate()
+            applyCheckResult(result, userInitiated)
+        }
+    }
+
+    private fun shouldRunResumeCheck(): Boolean {
+        val status = mutableUiState.value.checkStatus
+        val lastCheck = lastAutoCheckTimeMillis
+        return when {
+            isWorkoutActive() -> false
+            status == UpdateCheckStatus.CHECKING || status == UpdateCheckStatus.INSTALLING -> false
+            status == UpdateCheckStatus.DOWNLOADING -> true
+            lastCheck == null -> true
+            else -> clock.currentTimeMillis() - lastCheck >= AUTO_CHECK_COOLDOWN_MILLIS
+        }
+    }
+
+    private fun applyCheckResult(result: UpdateCheckResult, userInitiated: Boolean) {
+        when (result) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                val shouldPrompt = userInitiated ||
+                    (
+                        !isWorkoutActive() &&
+                            dismissedAvailableVersionCode != result.availableVersionCode
+                        )
+                mutableUiState.update {
                     it.copy(
                         checkStatus = UpdateCheckStatus.AVAILABLE,
                         availableVersionCode = result.availableVersionCode,
-                        showAvailableDialog = true,
+                        showAvailableDialog = shouldPrompt,
                         showInstallReadyDialog = false
                     )
                 }
+            }
 
-                UpdateCheckResult.DownloadedReadyToInstall -> mutableUiState.update {
+            UpdateCheckResult.DownloadedReadyToInstall -> {
+                val shouldPrompt = userInitiated ||
+                    (!isWorkoutActive() && !dismissedInstallReady)
+                mutableUiState.update {
                     it.copy(
                         checkStatus = UpdateCheckStatus.DOWNLOADED,
                         showAvailableDialog = false,
-                        showInstallReadyDialog = true
+                        showInstallReadyDialog = shouldPrompt
                     )
                 }
+            }
 
-                UpdateCheckResult.UpToDate -> {
-                    if (userInitiated) {
-                        mutableUiState.update {
-                            it.copy(
-                                checkStatus = UpdateCheckStatus.UP_TO_DATE,
-                                availableVersionCode = null,
-                                showAvailableDialog = false
-                            )
-                        }
+            UpdateCheckResult.UpToDate -> {
+                if (userInitiated) {
+                    mutableUiState.update {
+                        it.copy(
+                            checkStatus = UpdateCheckStatus.UP_TO_DATE,
+                            availableVersionCode = null,
+                            showAvailableDialog = false
+                        )
                     }
                 }
+            }
 
-                UpdateCheckResult.UnavailableOutsidePlay -> {
-                    if (userInitiated) {
-                        mutableUiState.update {
-                            it.copy(
-                                checkStatus = UpdateCheckStatus.UNAVAILABLE_OUTSIDE_PLAY,
-                                availableVersionCode = null,
-                                showAvailableDialog = false
-                            )
-                        }
+            UpdateCheckResult.UnavailableOutsidePlay -> {
+                if (userInitiated) {
+                    mutableUiState.update {
+                        it.copy(
+                            checkStatus = UpdateCheckStatus.UNAVAILABLE_OUTSIDE_PLAY,
+                            availableVersionCode = null,
+                            showAvailableDialog = false
+                        )
                     }
                 }
+            }
 
-                is UpdateCheckResult.Failed -> {
-                    if (userInitiated) {
-                        mutableUiState.update {
-                            it.copy(checkStatus = UpdateCheckStatus.FAILED)
-                        }
+            is UpdateCheckResult.Failed -> {
+                if (userInitiated) {
+                    mutableUiState.update {
+                        it.copy(checkStatus = UpdateCheckStatus.FAILED)
                     }
                 }
             }
         }
     }
+
+    private fun isWorkoutActive(): Boolean =
+        activeRunController.snapshot.value.activeSession != null
 
     public fun onStartUpdateFlow() {
         mutableUiState.update {
@@ -185,11 +243,22 @@ public class AppUpdateViewModel @Inject constructor(
     }
 
     public fun onDismissDialog() {
+        val current = mutableUiState.value
+        if (current.showAvailableDialog) {
+            dismissedAvailableVersionCode = current.availableVersionCode
+        }
+        if (current.showInstallReadyDialog) {
+            dismissedInstallReady = true
+        }
         mutableUiState.update {
             it.copy(
                 showAvailableDialog = false,
                 showInstallReadyDialog = false
             )
         }
+    }
+
+    public companion object {
+        public const val AUTO_CHECK_COOLDOWN_MILLIS: Long = 2 * 60 * 1_000L
     }
 }
