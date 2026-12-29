@@ -33,6 +33,7 @@ public data class SettingsUiState(
     val audioCueConfig: AudioCueConfig = AudioCueConfig.default(),
     val isSampleAudioPlaying: Boolean = false,
     val themeMode: AppThemeMode = AppThemeMode.default(),
+    val dynamicColorEnabled: Boolean = false,
     val backupStatus: BackupStatus = BackupStatus.Idle,
     val pendingExportPayload: WorkoutBackupPayload? = null
 )
@@ -57,6 +58,8 @@ public sealed interface SettingsUiIntent {
     public object OnTestAudioCueClicked : SettingsUiIntent
 
     public data class OnThemeModeSelected(val mode: AppThemeMode) : SettingsUiIntent
+
+    public data class OnDynamicColorEnabledChanged(val enabled: Boolean) : SettingsUiIntent
 
     public object OnExportBackupClicked : SettingsUiIntent
 

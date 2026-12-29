@@ -7,6 +7,7 @@ import com.dwyanelin.run.core.domain.model.AudioCueConfig
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.RunAssistConfig
+import com.dwyanelin.run.core.domain.model.ThemeConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupExportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupImportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
@@ -44,18 +45,18 @@ public class SettingsViewModel @Inject constructor(
     public val uiState: StateFlow<SettingsUiState> = combine(
         configRepository.observeConfig(),
         runAssistConfigRepository.observeConfig(),
-        themePreferenceRepository.observeThemeMode(),
+        themePreferenceRepository.observeThemeConfig(),
         audioCueSpeaker.isSamplePlaying,
         backupSlice
-    ) { config, assistConfig, themeMode, isSamplePlaying, backup ->
-        mapToUiState(config, assistConfig, themeMode, isSamplePlaying, backup)
+    ) { config, assistConfig, themeConfig, isSamplePlaying, backup ->
+        mapToUiState(config, assistConfig, themeConfig, isSamplePlaying, backup)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = mapToUiState(
             DetectionConfig.default(),
             RunAssistConfig.default(),
-            AppThemeMode.default(),
+            ThemeConfig.default(),
             isSamplePlaying = false,
             backup = BackupUiSlice()
         )
@@ -68,6 +69,8 @@ public class SettingsViewModel @Inject constructor(
             is SettingsUiIntent.OnDebounceSecondsChanged -> updateDebounce(intent.seconds)
             SettingsUiIntent.OnResetToDefault -> resetToDefault()
             is SettingsUiIntent.OnThemeModeSelected -> updateThemeMode(intent.mode)
+            is SettingsUiIntent.OnDynamicColorEnabledChanged ->
+                updateDynamicColorEnabled(intent.enabled)
             is SettingsUiIntent.OnAutoLapOptionSelected,
             is SettingsUiIntent.OnAudioCueEnabledChanged,
             is SettingsUiIntent.OnAudioCueHeadsetOnlyChanged,
@@ -199,8 +202,26 @@ public class SettingsViewModel @Inject constructor(
     }
 
     private fun updateThemeMode(mode: AppThemeMode) {
+        val current = uiState.value
         viewModelScope.launch {
-            themePreferenceRepository.setThemeMode(mode)
+            themePreferenceRepository.updateThemeConfig(
+                ThemeConfig(
+                    themeMode = mode,
+                    dynamicColorEnabled = current.dynamicColorEnabled
+                )
+            )
+        }
+    }
+
+    private fun updateDynamicColorEnabled(enabled: Boolean) {
+        val current = uiState.value
+        viewModelScope.launch {
+            themePreferenceRepository.updateThemeConfig(
+                ThemeConfig(
+                    themeMode = current.themeMode,
+                    dynamicColorEnabled = enabled
+                )
+            )
         }
     }
 
@@ -315,7 +336,7 @@ public class SettingsViewModel @Inject constructor(
     private fun mapToUiState(
         config: DetectionConfig,
         assistConfig: RunAssistConfig,
-        themeMode: AppThemeMode,
+        themeConfig: ThemeConfig,
         isSamplePlaying: Boolean,
         backup: BackupUiSlice
     ): SettingsUiState = SettingsUiState(
@@ -328,7 +349,8 @@ public class SettingsViewModel @Inject constructor(
         autoLapOption = assistConfig.autoLapOption,
         audioCueConfig = assistConfig.audioCueConfig,
         isSampleAudioPlaying = isSamplePlaying,
-        themeMode = themeMode,
+        themeMode = themeConfig.themeMode,
+        dynamicColorEnabled = themeConfig.dynamicColorEnabled,
         backupStatus = backup.status,
         pendingExportPayload = backup.pendingExportPayload
     )

@@ -3,6 +3,7 @@ package com.dwyanelin.run.core.data.preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.dwyanelin.run.core.domain.model.AppThemeMode
+import com.dwyanelin.run.core.domain.model.ThemeConfig
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -15,29 +16,32 @@ class DataStoreThemePreferenceRepositoryTest {
     lateinit var tempDir: File
 
     @Test
-    fun `returns SYSTEM initially and persists all theme mode updates`() = runTest {
+    fun `returns SYSTEM without dynamic color initially and persists updates`() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(
             scope = backgroundScope,
             produceFile = { File(tempDir, "theme_mode_settings.preferences_pb") }
         )
         val repo = DataStoreThemePreferenceRepository(dataStore)
 
-        assertEquals(AppThemeMode.SYSTEM, repo.getThemeMode())
-        assertEquals(AppThemeMode.SYSTEM, repo.observeThemeMode().first())
+        assertEquals(ThemeConfig.default(), repo.getThemeConfig())
+        assertEquals(ThemeConfig.default(), repo.observeThemeConfig().first())
 
-        repo.setThemeMode(AppThemeMode.LIGHT)
-        assertEquals(AppThemeMode.LIGHT, repo.getThemeMode())
-        assertEquals(AppThemeMode.LIGHT, repo.observeThemeMode().first())
+        val lightDynamic = ThemeConfig(AppThemeMode.LIGHT, dynamicColorEnabled = true)
+        repo.updateThemeConfig(lightDynamic)
+        assertEquals(lightDynamic, repo.getThemeConfig())
+        assertEquals(lightDynamic, repo.observeThemeConfig().first())
 
-        repo.setThemeMode(AppThemeMode.DARK)
-        assertEquals(AppThemeMode.DARK, repo.getThemeMode())
+        val darkBrand = ThemeConfig(AppThemeMode.DARK, dynamicColorEnabled = false)
+        repo.updateThemeConfig(darkBrand)
+        assertEquals(darkBrand, repo.getThemeConfig())
 
-        repo.setThemeMode(AppThemeMode.SYSTEM)
-        assertEquals(AppThemeMode.SYSTEM, repo.getThemeMode())
+        val systemDynamic = ThemeConfig(AppThemeMode.SYSTEM, dynamicColorEnabled = true)
+        repo.updateThemeConfig(systemDynamic)
+        assertEquals(systemDynamic, repo.getThemeConfig())
     }
 
     @Test
-    fun `falls back to SYSTEM when stored theme value is unrecognized`() = runTest {
+    fun `falls back gracefully on legacy or unrecognized persisted preferences`() = runTest {
         val dataStore = PreferenceDataStoreFactory.create(
             scope = backgroundScope,
             produceFile = { File(tempDir, "theme_mode_invalid.preferences_pb") }
@@ -47,6 +51,6 @@ class DataStoreThemePreferenceRepositoryTest {
         }
         val repo = DataStoreThemePreferenceRepository(dataStore)
 
-        assertEquals(AppThemeMode.SYSTEM, repo.getThemeMode())
+        assertEquals(ThemeConfig.default(), repo.getThemeConfig())
     }
 }

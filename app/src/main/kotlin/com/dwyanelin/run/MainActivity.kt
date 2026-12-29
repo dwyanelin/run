@@ -40,8 +40,8 @@ public class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val themeViewModel: AppThemeViewModel = hiltViewModel()
-            val themeMode by themeViewModel.themeMode.collectAsStateWithLifecycle()
-            val isDarkTheme = themeMode.resolveDarkTheme(
+            val themeConfig by themeViewModel.themeConfig.collectAsStateWithLifecycle()
+            val isDarkTheme = themeConfig.themeMode.resolveDarkTheme(
                 isSystemInDarkTheme = isSystemInDarkTheme()
             )
 
@@ -61,7 +61,10 @@ public class MainActivity : ComponentActivity() {
                 onDispose {}
             }
 
-            PureRunTheme(darkTheme = isDarkTheme) {
+            PureRunTheme(
+                darkTheme = isDarkTheme,
+                dynamicColor = themeConfig.dynamicColorEnabled
+            ) {
                 PureRunAppShell(playUpdateFlowLauncher = playUpdateFlowLauncher)
             }
         }

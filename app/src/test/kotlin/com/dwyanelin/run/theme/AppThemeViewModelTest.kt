@@ -2,6 +2,7 @@ package com.dwyanelin.run.theme
 
 import app.cash.turbine.test
 import com.dwyanelin.run.core.domain.model.AppThemeMode
+import com.dwyanelin.run.core.domain.model.ThemeConfig
 import com.dwyanelin.run.core.domain.port.ThemePreferenceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,14 +23,14 @@ class AppThemeViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private class FakeThemePreferenceRepository : ThemePreferenceRepository {
-        val flow = MutableStateFlow(AppThemeMode.default())
+        val flow = MutableStateFlow(ThemeConfig.default())
 
-        override fun observeThemeMode(): Flow<AppThemeMode> = flow
+        override fun observeThemeConfig(): Flow<ThemeConfig> = flow
 
-        override suspend fun getThemeMode(): AppThemeMode = flow.value
+        override suspend fun getThemeConfig(): ThemeConfig = flow.value
 
-        override suspend fun setThemeMode(mode: AppThemeMode) {
-            flow.value = mode
+        override suspend fun updateThemeConfig(config: ThemeConfig) {
+            flow.value = config
         }
     }
 
@@ -44,20 +45,22 @@ class AppThemeViewModelTest {
     }
 
     @Test
-    fun `exposes reactive theme mode updates from repository`() = runTest {
+    fun `exposes reactive theme config updates from repository`() = runTest {
         val repo = FakeThemePreferenceRepository()
         val viewModel = AppThemeViewModel(repo)
 
-        viewModel.themeMode.test {
-            assertEquals(AppThemeMode.SYSTEM, awaitItem())
+        viewModel.themeConfig.test {
+            assertEquals(ThemeConfig.default(), awaitItem())
 
-            repo.setThemeMode(AppThemeMode.LIGHT)
+            val lightDynamic = ThemeConfig(AppThemeMode.LIGHT, dynamicColorEnabled = true)
+            repo.updateThemeConfig(lightDynamic)
             runCurrent()
-            assertEquals(AppThemeMode.LIGHT, awaitItem())
+            assertEquals(lightDynamic, awaitItem())
 
-            repo.setThemeMode(AppThemeMode.DARK)
+            val darkBrand = ThemeConfig(AppThemeMode.DARK, dynamicColorEnabled = false)
+            repo.updateThemeConfig(darkBrand)
             runCurrent()
-            assertEquals(AppThemeMode.DARK, awaitItem())
+            assertEquals(darkBrand, awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }

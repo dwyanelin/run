@@ -55,6 +55,7 @@ import com.dwyanelin.run.core.designsystem.component.LongPressStopButton
 import com.dwyanelin.run.core.designsystem.component.ModeStatusPill
 import com.dwyanelin.run.core.designsystem.component.SegmentBreakdownRow
 import com.dwyanelin.run.core.designsystem.component.SegmentRowUiModel
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunSemanticColors
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.GpsReadiness
@@ -70,9 +71,10 @@ internal fun RunTopOverlayBar(
     modifier: Modifier = Modifier,
     onStepPillClicked: () -> Unit = {}
 ) {
+    val semantic = LocalPureRunSemanticColors.current
     val (gpsDotColor, gpsTextRes) = when (gpsReadiness) {
-        GpsReadiness.READY -> MaterialTheme.colorScheme.primary to R.string.run_gps_ready
-        GpsReadiness.SEARCHING -> MaterialTheme.colorScheme.secondary to R.string.run_gps_searching
+        GpsReadiness.READY -> semantic.runningAccent to R.string.run_gps_ready
+        GpsReadiness.SEARCHING -> semantic.walkingAccent to R.string.run_gps_searching
         GpsReadiness.PERMISSION_REQUIRED ->
             MaterialTheme.colorScheme.onSurfaceVariant to R.string.run_gps_permission_needed
     }
@@ -194,7 +196,7 @@ internal fun BatterySaverWarningBanner(
     onOpenBatterySaverSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val warningAccent = MaterialTheme.colorScheme.secondary
+    val warningAccent = LocalPureRunSemanticColors.current.walkingAccent
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -473,7 +475,7 @@ private fun PrimaryPaceHeroBlock(paceText: String, isFrozenForWalking: Boolean) 
         stringResource(R.string.run_primary_pace_caption_running)
     }
     val captionColor = if (isFrozenForWalking) {
-        MaterialTheme.colorScheme.secondary
+        LocalPureRunSemanticColors.current.walkingAccent
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
