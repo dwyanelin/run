@@ -64,6 +64,7 @@ import com.dwyanelin.run.core.designsystem.component.SegmentRowUiModel
 import com.dwyanelin.run.core.designsystem.theme.DarkMapStyle
 import com.dwyanelin.run.core.designsystem.theme.LightMapStyle
 import com.dwyanelin.run.core.designsystem.theme.LocalPureRunIsDarkTheme
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunSemanticColors
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import com.dwyanelin.run.core.domain.model.Cadence
 import com.dwyanelin.run.core.domain.model.SegmentFilter
@@ -639,8 +640,7 @@ private fun SummaryRouteMapCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            val runningStroke = MaterialTheme.colorScheme.primary
-            val walkingStroke = MaterialTheme.colorScheme.secondary
+            val semantic = LocalPureRunSemanticColors.current
             GoogleMap(
                 modifier = Modifier.fillMaxSize(),
                 cameraPositionState = cameraPositionState,
@@ -653,8 +653,8 @@ private fun SummaryRouteMapCard(
                 }
                 for (line in polylines) {
                     val color = when (line.type) {
-                        SegmentType.RUNNING -> runningStroke
-                        SegmentType.WALKING -> walkingStroke
+                        SegmentType.RUNNING -> semantic.runningAccent
+                        SegmentType.WALKING -> semantic.walkingAccent
                     }
                     Polyline(
                         points = line.coordinates.map { LatLng(it.latitude, it.longitude) },

@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunSemanticColors
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import com.dwyanelin.run.core.domain.model.AppThemeMode
 import com.dwyanelin.run.core.domain.model.AutoLapOption
@@ -151,6 +152,9 @@ public fun SettingsRoute(
         },
         onTestAudioCueClicked = { viewModel.onIntent(SettingsUiIntent.OnTestAudioCueClicked) },
         onThemeModeSelected = { viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(it)) },
+        onDynamicColorEnabledChanged = {
+            viewModel.onIntent(SettingsUiIntent.OnDynamicColorEnabledChanged(it))
+        },
         onExportBackupClicked = { viewModel.onIntent(SettingsUiIntent.OnExportBackupClicked) },
         onImportBackupClicked = {
             openDocumentLauncher.launch(arrayOf(MIME_TYPE_JSON, "text/plain", "*/*"))
@@ -182,7 +186,8 @@ public fun SettingsScreen(
     onAudioCueHeadsetOnlyChanged: (Boolean) -> Unit = {},
     onAudioCueModeTransitionsChanged: (Boolean) -> Unit = {},
     onTestAudioCueClicked: () -> Unit = {},
-    onThemeModeSelected: (AppThemeMode) -> Unit = {}
+    onThemeModeSelected: (AppThemeMode) -> Unit = {},
+    onDynamicColorEnabledChanged: (Boolean) -> Unit = {}
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -235,7 +240,9 @@ public fun SettingsScreen(
 
             AppearanceSettingsCard(
                 selectedThemeMode = state.themeMode,
-                onSelectThemeMode = onThemeModeSelected
+                dynamicColorEnabled = state.dynamicColorEnabled,
+                onSelectThemeMode = onThemeModeSelected,
+                onDynamicColorEnabledChanged = onDynamicColorEnabledChanged
             )
 
             LocalDataBackupCard(
@@ -383,6 +390,7 @@ private fun DetectionThresholdsCard(
     onDebounceChanged: (Int) -> Unit,
     onResetToDefault: () -> Unit
 ) {
+    val semanticColors = LocalPureRunSemanticColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -413,7 +421,7 @@ private fun DetectionThresholdsCard(
                 .coerceIn(RUN_TO_WALK_SLIDER_MIN, RUN_TO_WALK_SLIDER_MAX),
             valueRange = RUN_TO_WALK_SLIDER_MIN..RUN_TO_WALK_SLIDER_MAX,
             steps = RUN_TO_WALK_SLIDER_STEPS,
-            accentColor = MaterialTheme.colorScheme.secondary,
+            accentColor = semanticColors.walkingAccent,
             onValueChange = { onRunToWalkChanged(it.toDouble()) }
         )
 
@@ -428,7 +436,7 @@ private fun DetectionThresholdsCard(
                 .coerceIn(WALK_TO_RUN_SLIDER_MIN, WALK_TO_RUN_SLIDER_MAX),
             valueRange = WALK_TO_RUN_SLIDER_MIN..WALK_TO_RUN_SLIDER_MAX,
             steps = WALK_TO_RUN_SLIDER_STEPS,
-            accentColor = MaterialTheme.colorScheme.primary,
+            accentColor = semanticColors.runningAccent,
             onValueChange = { onWalkToRunChanged(it.toDouble()) }
         )
 

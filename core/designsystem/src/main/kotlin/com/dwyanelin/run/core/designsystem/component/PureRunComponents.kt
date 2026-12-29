@@ -43,16 +43,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunSemanticColors
 import com.dwyanelin.run.core.designsystem.theme.PureRunNumericStyles
 import kotlinx.coroutines.launch
 
 @Composable
 public fun ModeStatusPill(isRunning: Boolean, text: String, modifier: Modifier = Modifier) {
-    val accent = if (isRunning) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.secondary
-    }
+    val semantic = LocalPureRunSemanticColors.current
+    val accent = if (isRunning) semantic.runningAccent else semantic.walkingAccent
     val container = accent.copy(alpha = 0.14f)
     Row(
         modifier = modifier
@@ -79,11 +77,8 @@ public fun ModeStatusPill(isRunning: Boolean, text: String, modifier: Modifier =
 
 @Composable
 public fun SegmentBreakdownRow(item: SegmentRowUiModel, modifier: Modifier = Modifier) {
-    val accent = if (item.isRunning) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.secondary
-    }
+    val semantic = LocalPureRunSemanticColors.current
+    val accent = if (item.isRunning) semantic.runningAccent else semantic.walkingAccent
     val rowBg = if (item.isActive) {
         accent.copy(alpha = 0.12f)
     } else {
@@ -153,7 +148,7 @@ public fun LongPressStopButton(
     val currentCallback by rememberUpdatedState(onStopConfirmed)
     var showBriefTapHint by remember { mutableStateOf(false) }
     val buttonShape = RoundedCornerShape(28.dp)
-    val dangerAccent = MaterialTheme.colorScheme.error
+    val dangerAccent = LocalPureRunSemanticColors.current.dangerAccent
 
     Column(
         modifier = modifier.fillMaxWidth(),

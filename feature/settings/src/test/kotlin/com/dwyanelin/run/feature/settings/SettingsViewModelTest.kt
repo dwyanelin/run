@@ -7,6 +7,7 @@ import com.dwyanelin.run.core.domain.model.AudioCueEvent
 import com.dwyanelin.run.core.domain.model.AutoLapOption
 import com.dwyanelin.run.core.domain.model.DetectionConfig
 import com.dwyanelin.run.core.domain.model.RunAssistConfig
+import com.dwyanelin.run.core.domain.model.ThemeConfig
 import com.dwyanelin.run.core.domain.model.WorkoutBackupExportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupImportResult
 import com.dwyanelin.run.core.domain.model.WorkoutBackupPayload
@@ -65,14 +66,14 @@ class SettingsViewModelTest {
     }
 
     private class FakeThemePreferenceRepository : ThemePreferenceRepository {
-        val state = MutableStateFlow(AppThemeMode.default())
+        val state = MutableStateFlow(ThemeConfig.default())
 
-        override fun observeThemeMode(): Flow<AppThemeMode> = state
+        override fun observeThemeConfig(): Flow<ThemeConfig> = state
 
-        override suspend fun getThemeMode(): AppThemeMode = state.value
+        override suspend fun getThemeConfig(): ThemeConfig = state.value
 
-        override suspend fun setThemeMode(mode: AppThemeMode) {
-            state.value = mode
+        override suspend fun updateThemeConfig(config: ThemeConfig) {
+            state.value = config
         }
     }
 
@@ -286,7 +287,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `observes and updates theme mode selection`() = runTest {
+    fun `observes and updates theme mode and dynamic color selection`() = runTest {
         val themeRepo = FakeThemePreferenceRepository()
         val viewModel = SettingsViewModel(
             FakeDetectionConfigRepository(),
@@ -297,21 +298,35 @@ class SettingsViewModelTest {
         )
 
         viewModel.uiState.test {
-            assertEquals(AppThemeMode.SYSTEM, awaitItem().themeMode)
+            val initial = awaitItem()
+            assertEquals(AppThemeMode.SYSTEM, initial.themeMode)
+            assertFalse(initial.dynamicColorEnabled)
 
             viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.LIGHT))
             runCurrent()
-            assertEquals(AppThemeMode.LIGHT, expectMostRecentItem().themeMode)
-            assertEquals(AppThemeMode.LIGHT, themeRepo.state.value)
+            val afterLight = expectMostRecentItem()
+            assertEquals(AppThemeMode.LIGHT, afterLight.themeMode)
+            assertFalse(afterLight.dynamicColorEnabled)
+            assertEquals(ThemeConfig(AppThemeMode.LIGHT, false), themeRepo.state.value)
+
+            viewModel.onIntent(SettingsUiIntent.OnDynamicColorEnabledChanged(true))
+            runCurrent()
+            val afterDynamic = expectMostRecentItem()
+            assertEquals(AppThemeMode.LIGHT, afterDynamic.themeMode)
+            assertTrue(afterDynamic.dynamicColorEnabled)
+            assertEquals(ThemeConfig(AppThemeMode.LIGHT, true), themeRepo.state.value)
 
             viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.DARK))
             runCurrent()
-            assertEquals(AppThemeMode.DARK, expectMostRecentItem().themeMode)
-            assertEquals(AppThemeMode.DARK, themeRepo.state.value)
+            val afterDark = expectMostRecentItem()
+            assertEquals(AppThemeMode.DARK, afterDark.themeMode)
+            assertTrue(afterDark.dynamicColorEnabled)
+            assertEquals(ThemeConfig(AppThemeMode.DARK, true), themeRepo.state.value)
 
-            viewModel.onIntent(SettingsUiIntent.OnThemeModeSelected(AppThemeMode.SYSTEM))
+            viewModel.onIntent(SettingsUiIntent.OnDynamicColorEnabledChanged(false))
             runCurrent()
-            assertEquals(AppThemeMode.SYSTEM, expectMostRecentItem().themeMode)
+            assertFalse(expectMostRecentItem().dynamicColorEnabled)
+            assertEquals(ThemeConfig(AppThemeMode.DARK, false), themeRepo.state.value)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -2,7 +2,7 @@ package com.dwyanelin.run.theme
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dwyanelin.run.core.domain.model.AppThemeMode
+import com.dwyanelin.run.core.domain.model.ThemeConfig
 import com.dwyanelin.run.core.domain.port.ThemePreferenceRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -14,12 +14,12 @@ import kotlinx.coroutines.flow.stateIn
 public class AppThemeViewModel @Inject constructor(
     themePreferenceRepository: ThemePreferenceRepository
 ) : ViewModel() {
-    public val themeMode: StateFlow<AppThemeMode> = themePreferenceRepository
-        .observeThemeMode()
+    public val themeConfig: StateFlow<ThemeConfig> = themePreferenceRepository
+        .observeThemeConfig()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = AppThemeMode.default()
+            initialValue = ThemeConfig.default()
         )
 
     private companion object {

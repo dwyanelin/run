@@ -52,7 +52,7 @@ Control and business rules MUST live strictly inside the pure Domain Core. Depen
    - `:feature:*` modules depend on `:core:domain` and `:core:designsystem` ONLY — never on concrete classes in `:core:data`.
 
 ## 4. UI/UX Standards (Google-Tier Material 3)
-- **Adaptive High-Contrast Themes**: Supports `SYSTEM` (default), `LIGHT`, and `DARK` modes using Material 3 `colorScheme` tokens (never hardcoded dark hex constants in UI). Dark mode uses OLED-friendly cool-slate surfaces (`#0E1116` / `#161B22`) and Light mode uses outdoor daylight cool-neutral surfaces (`#F6F8FA` / `#FFFFFF`) with WCAG AA+ (>= 4.5:1) semantic accents.
+- **Adaptive High-Contrast Themes & Material You**: Supports `SYSTEM` (default), `LIGHT`, and `DARK` modes plus optional Android 12+ Material You Dynamic Color (`dynamicLightColorScheme` / `dynamicDarkColorScheme`, default off) using Material 3 `colorScheme` tokens (never hardcoded dark hex constants in UI). Dual-mode semantic accents (`LocalPureRunSemanticColors`) preserve WCAG AA+ (>= 4.5:1) Running/Walking/Danger distinction across both brand and wallpaper palettes.
 - **Tabular Numerals**: All live changing numeric metrics (pace, distance, timer) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
 - **Zero Friction**: App opens directly to the ready-to-run state. Never add login gates, onboarding wizards, permission nag walls before needed, or ads.
 - **Progressive Disclosure & Non-Blocking Guards**: Contextual warnings (such as Battery Saver GPS alerts) appear strictly when the condition is active, never block primary flows, avoid shifting active dashboard controls, and provide a direct one-tap resolution shortcut.

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.dwyanelin.run.core.designsystem.theme.DarkMapStyle
 import com.dwyanelin.run.core.designsystem.theme.LightMapStyle
 import com.dwyanelin.run.core.designsystem.theme.LocalPureRunIsDarkTheme
+import com.dwyanelin.run.core.designsystem.theme.LocalPureRunSemanticColors
 import com.dwyanelin.run.core.domain.model.SegmentType
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -125,12 +126,11 @@ internal fun RunMapSection(
             uiSettings = mapUiSettings,
             contentPadding = mapContentPadding
         ) {
-            val runningStroke = MaterialTheme.colorScheme.primary
-            val walkingStroke = MaterialTheme.colorScheme.secondary
+            val semantic = LocalPureRunSemanticColors.current
             for (segmentLine in polylines) {
                 val strokeColor = when (segmentLine.type) {
-                    SegmentType.RUNNING -> runningStroke
-                    SegmentType.WALKING -> walkingStroke
+                    SegmentType.RUNNING -> semantic.runningAccent
+                    SegmentType.WALKING -> semantic.walkingAccent
                 }
                 Polyline(
                     points = segmentLine.coordinates.map { LatLng(it.latitude, it.longitude) },
