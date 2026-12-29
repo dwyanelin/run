@@ -15,6 +15,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dwyanelin.run.core.data.updater.PlayUpdateFlowLauncher
 import com.dwyanelin.run.core.designsystem.theme.PureRunTheme
@@ -71,6 +74,7 @@ private fun PureRunAppShell(
     updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val updateState by updateViewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val playUpdateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
@@ -80,8 +84,16 @@ private fun PureRunAppShell(
         )
     }
 
-    LaunchedEffect(Unit) {
-        updateViewModel.checkForUpdate(userInitiated = false)
+    DisposableEffect(lifecycleOwner, updateViewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                updateViewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(updateState.pendingStartUpdateFlow) {
